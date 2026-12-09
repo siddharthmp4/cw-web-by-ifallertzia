@@ -240,7 +240,7 @@ export async function listChapters(
   );
 }
 
-/* ── 9 + 10. topics → classes ────────────────────────────────────────────── */
+/* ── 9 + 10. topics and the class list for a chapter ─────────────────────── */
 export async function listTopics(
   batchId: string,
   kind: "class" | "notes" | "dpp",
@@ -258,22 +258,33 @@ export async function listTopics(
   );
 }
 
+/**
+ * Classes for one chapter. The app asks /class-list/{batchId} with the subject
+ * and chapter in the query — /batch-detail is the single-lecture call, not this.
+ */
 export async function listLectures(
   batchId: string,
   topicId: string,
   ctx: CallContext = {},
   paid = false,
+  subjectId = "",
 ): Promise<ApiResult<Lecture[]>> {
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
-      tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
+      tryContent(config, `/class-list/${batchId}`, paid, (url) =>
         signedFetch(url, {
           headers,
-          query: { redirectBy: "mybatch", topicId, pToken: "", chapterId: "0" },
+          query: { subjectId, chapterId: topicId, pToken: "", type: "class" },
         }),
       ),
-    (json) => (json?.data?.class_list?.classes ?? []) as Lecture[],
+    // classes can arrive under any of these keys
+    (json) =>
+      (json?.data?.classList ??
+        json?.data?.class_list?.classes ??
+        json?.data?.classes ??
+        json?.data?.list ??
+        []) as Lecture[],
     () => lecturesFor(batchId, topicId),
   );
 }
@@ -285,6 +296,7 @@ export async function listNotes(
   ctx: CallContext = {},
   paid = false,
   chapterId = "",
+  kind: "notes" | "dpp" = "notes",
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
   return call(
@@ -292,12 +304,15 @@ export async function listNotes(
       tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
         signedFetch(url, {
           headers,
-          query: { topicId, chapterId, type: "png" },
+          query: { topicId, chapterId, type: kind === "dpp" ? "dpp" : "png" },
         }),
       ),
-    // the service returns `notesList`; older builds used `notesDetails`
+    // the service returns notesList / dppPdfList; older builds used notesDetails
     (json) =>
-      (json?.data?.notesList ?? json?.data?.notesDetails ?? []) as NoteDoc[],
+      (json?.data?.notesList ??
+        json?.data?.dppPdfList ??
+        json?.data?.notesDetails ??
+        []) as NoteDoc[],
     () => notesFor(batchId, topicId),
   );
 }

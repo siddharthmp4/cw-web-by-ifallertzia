@@ -28,9 +28,16 @@ function TopicInner() {
   const kind = params.get("kind") ?? "class";
   const isNotes = kind === "notes" || kind === "dpp";
 
-  const lectures = useApi<Lecture[]>(isNotes ? null : `/api/cw/lectures/${batchId}?topicId=${topicId}`);
+  const subjectId = params.get("subjectId") ?? "";
+  const lectures = useApi<Lecture[]>(
+    isNotes
+      ? null
+      : `/api/cw/lectures/${batchId}?topicId=${topicId}&subjectId=${encodeURIComponent(subjectId)}`,
+  );
   const notes = useApi<NoteDoc[]>(
-    isNotes ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}` : null,
+    isNotes
+      ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}&kind=${kind}`
+      : null,
   );
   const [watchedIds, setWatchedIds] = useState<string[]>([]);
 
@@ -69,8 +76,20 @@ function TopicInner() {
                   <li key={i} className="skeleton h-24 rounded-xl" />
                 ))}
               </ul>
+            ) : lectures.error ? (
+              <Failure
+                result={{
+                  ok: false,
+                  status: lectures.status ?? 0,
+                  data: null,
+                  message: lectures.error,
+                  upstream: lectures.upstream ?? "live",
+                }}
+                title="Classes could not be loaded"
+                onRetry={lectures.reload}
+              />
             ) : (lectures.data ?? []).length === 0 ? (
-              <EmptyState icon={<PlayIcon size={28} />} title="No classes found" />
+              <EmptyState icon={<PlayIcon size={28} />} title="No classes in this chapter" />
             ) : (
               <ul className="space-y-2">
                 {(lectures.data ?? []).map((lec, idx) => {

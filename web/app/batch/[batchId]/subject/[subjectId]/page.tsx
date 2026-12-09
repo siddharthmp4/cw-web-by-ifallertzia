@@ -32,7 +32,7 @@ export default function SubjectPage() {
             {(chapters.data ?? []).map((c) => (
               <li key={c.id}>
                 <Link
-                  href={`/chapter/${c.id}?batchId=${batchId}`}
+                  href={`/chapter/${c.id}?batchId=${batchId}&subjectId=${encodeURIComponent(subjectId)}`}
                   className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-sm hover:border-brand/40"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10 text-xs font-bold text-brand">
