@@ -520,13 +520,12 @@ export async function resolvePlayback(
       // beside it, and a few class rows only carry it in the class list. Try
       // the shapes in the app's order and keep whatever carries a URL.
       const lectureChapterId = String((lecture as any).chapterId ?? "");
-      const query: Record<string, string> = { batchId };
-      if ((lecture as any).subjectId) query.subjectId = String((lecture as any).subjectId);
-      if (lectureChapterId && lectureChapterId !== "0") query.chapterId = lectureChapterId;
 
+      // exactly the app's call: /class-detail/{classId}?batchId={batchId} and
+      // nothing else — extra filters make the service answer a different class
       let detailNode: Record<string, any> = {};
       let detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
-        signedFetch(url, { headers, query }),
+        signedFetch(url, { headers, query: { batchId } }),
       );
       detailNode = pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
       const hasUrl = (n: Record<string, any>) => Boolean(n && (n.lessonUrl || n.lessonName || n.id));
@@ -566,16 +565,9 @@ export async function resolvePlayback(
       }
 
       const lessonExt: string = detailNode.lessonExt || String(lecture.lessonExt ?? "vdocrypt");
-      // some payloads ship the id under a different name
-      const lessonUrl: string = String(
-        detailNode.lessonUrl ||
-          detailNode.lesson_id ||
-          detailNode.videoId ||
-          detailNode.video_id ||
-          detailNode.url ||
-          (lecture as any).lessonUrl ||
-          "",
-      );
+      // The app hands the DRM call `class_detail.lessonUrl` and nothing else — a
+      // different field (an id, a url) makes the service answer 500.
+      const lessonUrl: string = String(detailNode.lessonUrl || (lecture as any).lessonUrl || "");
 
       // YouTube-hosted lesson
       if (lessonExt === "youtube") {
@@ -613,13 +605,40 @@ export async function resolvePlayback(
       }
 
       // vdocrypt → POST /getVideoDetailsDrm { flag:"1", name: lessonUrl }
-      const drm = await signedFetch(contentUrl(config, "/getVideoDetailsDrm"), {
-        method: "POST",
-        headers,
-        body: { flag: "1", name: lessonUrl },
-      });
-      const link: string = drm.json?.data?.link ?? drm.json?.data?.class_url ?? "";
-      const clearkeys: string = drm.json?.data?.clearkeys ?? "";
+      // The service reports on this endpoint in the body as often as in the HTTP
+      // status, so read data.link and treat a non-2xx / success:false as the
+      // reason the link was not issued.
+      const base = `${config.apiHost}${config.apiRoutes}`;
+      const drmRoutes = [
+        `${base}/getVideoDetailsDrm`,
+        `${base}/api/${config.apiVersion}/getVideoDetailsDrm`,
+        `${base}/cw-getVideoDetailsDrm`,
+      ];
+      let drm: { status: number; json: any } = { status: 0, json: null };
+      const drmTries: Array<{ url: string; status: number; message: string | null }> = [];
+      for (const u of drmRoutes) {
+        const r = await signedFetch(u, { method: "POST", headers, body: { flag: "1", name: lessonUrl } });
+        drmTries.push({
+          url: u,
+          status: r.status,
+          message: r.json?.message ?? r.json?.responseMessage ?? null,
+        });
+        if (r.json?.data?.link || r.json?.data?.class_url) {
+          drm = r;
+          break;
+        }
+        drm = r;
+      }
+      const drmOk =
+        drm.status >= 200 && drm.status < 400 && drm.json?.success !== false &&
+        (drm.json?.status == null || Number(drm.json.status) < 400);
+      const link: string = String((drmOk && (drm.json?.data?.link ?? drm.json?.data?.class_url)) || "");
+      const clearkeys: string = drmOk ? String(drm.json?.data?.clearkeys ?? "") : "";
+      const drmMessage = drmOk
+        ? null
+        : drm.json?.message ??
+          drm.json?.responseMessage ??
+          (drm.status && (drm.status < 200 || drm.status >= 400) ? `DRM call answered ${drm.status}` : null);
       return {
         status: 200,
         json: {
@@ -627,8 +646,11 @@ export async function resolvePlayback(
             link,
             clearkeys,
             ext: link.includes(".m3u8") ? "hls" : "dash",
-            message: drm.json?.message ?? drm.json?.responseMessage,
+            message: drmMessage,
+            drmStatus: drm.status,
+            drmTries,
             lessonExt,
+            lessonUrlSent: lessonUrl,
             resolved: Boolean(link),
           },
         },
@@ -647,6 +669,7 @@ export async function resolvePlayback(
             (d.message || d.detailMessage
               ? `It said: ${d.message || d.detailMessage}. `
               : "") +
+            (d.lessonUrlSent ? `Sent: ${String(d.lessonUrlSent).slice(0, 60)}. ` : "") +
             "Nothing to play for this class yet.",
         );
         err.code = "NO_LINK";

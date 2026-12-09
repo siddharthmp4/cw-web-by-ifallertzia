@@ -132,10 +132,31 @@ export async function GET(req: Request) {
       }).catch(() => null as any);
       const d = drm?.json?.data ?? {};
       (playback as any).drm = {
+        sent: String(node.lessonUrl).slice(0, 80),
+        variants: (await Promise.all(
+          ["", "/api/" + config.apiVersion, "/cw-"].map(async (pre) => {
+            const u = `${config.apiHost}${config.apiRoutes}${pre}/getVideoDetailsDrm`;
+            const r = await signedFetch(u, {
+              method: "POST",
+              headers,
+              body: { flag: "1", name: node.lessonUrl },
+            }).catch(() => null as any);
+            return {
+              route: pre || "(plain)",
+              status: r?.status ?? 0,
+              success: r?.json?.success ?? null,
+              hasLink: Boolean(r?.json?.data?.link),
+              message: r?.json?.message ?? r?.json?.responseMessage ?? null,
+            };
+          }),
+        )),
         status: drm?.status ?? 0,
+        success: drm?.json?.success ?? null,
+        bodyStatus: drm?.json?.status ?? null,
         link: d.link ? String(d.link).slice(0, 160) : null,
         hasClearKeys: Boolean(d.clearkeys),
         message: drm?.json?.message ?? drm?.json?.responseMessage ?? null,
+        keys: drm?.json ? Object.keys(drm.json).slice(0, 8) : null,
       };
     }
   }
