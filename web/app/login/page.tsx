@@ -27,6 +27,25 @@ function Gate() {
   const [number, setNumber] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [key, setKey] = useState("");
+  const [keyMsg, setKeyMsg] = useState("");
+  const [keyBusy, setKeyBusy] = useState(false);
+
+  const saveKey = async () => {
+    setKeyBusy(true);
+    setKeyMsg("");
+    const res = await fetch("/api/cw/authkey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ authKey: key.trim() }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({ ok: false, message: "The server could not be reached." }));
+    setKeyBusy(false);
+    setKeyMsg(res.ok ? "Saved." : res.message || "That key was not accepted.");
+    if (res.ok) setTimeout(() => setShowKey(false), 900);
+  };
 
   const auto = useCallback(async () => {
     setState("working");
@@ -181,6 +200,34 @@ function Gate() {
               >
                 {busy ? "Signing in…" : "Sign in"}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+                className="w-full text-center text-[11px] font-semibold text-muted hover:text-brand"
+              >
+                {showKey ? "Hide auth key" : "Have an auth key?"}
+              </button>
+
+              {showKey && (
+                <div className="space-y-2 rounded-lg border border-line bg-canvas p-2.5">
+                  <input
+                    value={key}
+                    onChange={(e) => setKey(e.target.value.trim().slice(0, 16))}
+                    placeholder="16-character auth key"
+                    className="w-full rounded-lg border border-line bg-surface p-2.5 font-mono text-xs outline-none focus:border-brand"
+                  />
+                  <button
+                    type="button"
+                    onClick={saveKey}
+                    disabled={keyBusy || key.length !== 16}
+                    className="w-full rounded-lg bg-brand py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {keyBusy ? "Checking…" : "Save key"}
+                  </button>
+                  {keyMsg && <p className="text-[11px] text-muted">{keyMsg}</p>}
+                </div>
+              )}
             </form>
           )}
         </div>

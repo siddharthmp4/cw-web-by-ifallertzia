@@ -75,6 +75,7 @@ export async function GET(req: Request) {
     { label: "topics(class)", url: `${base}/batch-topic/${batchId}`, query: { type: "class" }, keys: ["batch_topic", "topics"] },
     { label: "classes(topic)", url: `${base}/batch-detail/${batchId}`, query: { redirectBy: "mybatch", topicId, chapterId: chapterId || "0", pToken: "" }, keys: ["class_list", "classes"] },
     { label: "class-list", url: `${base}/class-list/${batchId}`, query: { subjectId, chapterId, pToken: "" }, keys: ["classList", "classes"] },
+    { label: "notes(cw)", url: `${base}/cw-batch-notes/${batchId}`, query: topicId ? { topicId } : { chapterId }, keys: ["notesDetails", "notesList"] },
     { label: "notes", url: `${base}/batch-notes/${batchId}`, query: topicId ? { topicId } : { chapterId }, keys: ["notesDetails", "notesList"] },
     { label: "dpp", url: `${base}/batch-notes/${batchId}`, query: { type: "dpppdf", subjectId, chapterId }, keys: ["notesList", "dppPdfList"] },
   ];

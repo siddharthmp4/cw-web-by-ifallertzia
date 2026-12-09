@@ -166,11 +166,19 @@ function WatchInner() {
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <Link
-            href={`/chapter/${String(lecture.chapterId ?? lecture.topicId ?? "x")}?batchId=${batchId}`}
+            href={
+              lecture.chapterId
+                ? `/chapter/${String(lecture.chapterId)}?batchId=${batchId}${
+                    lecture.subjectId ? `&subjectId=${encodeURIComponent(String(lecture.subjectId))}` : ""
+                  }`
+                : lecture.subjectId
+                  ? `/batch/${batchId}/subject/${encodeURIComponent(String(lecture.subjectId))}`
+                  : `/batch/${batchId}`
+            }
             className="rounded-xl border border-line bg-surface p-3 text-xs font-semibold"
           >
             <PlayIcon size={14} className="mb-1 text-brand" />
-            Back to topic
+            Back to classes
           </Link>
           <Link
             href={`/batch/${batchId}`}
