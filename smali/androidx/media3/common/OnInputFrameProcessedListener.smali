@@ -1,0 +1,14 @@
+###### Class androidx.media3.common.OnInputFrameProcessedListener (androidx.media3.common.OnInputFrameProcessedListener)
+.class public interface abstract Landroidx/media3/common/OnInputFrameProcessedListener;
+.super Ljava/lang/Object;
+.source "OnInputFrameProcessedListener.java"
+
+
+# virtual methods
+.method public abstract onInputFrameProcessed(IJ)V
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Landroidx/media3/common/VideoFrameProcessingException;
+        }
+    .end annotation
+.end method

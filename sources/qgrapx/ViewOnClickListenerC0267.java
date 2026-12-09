@@ -1,0 +1,20 @@
+package qgrapx;
+
+import android.view.View;
+
+/* JADX INFO: renamed from: qgrapx.ۦۥۗ, reason: contains not printable characters */
+/* JADX INFO: compiled from: SearchActivity.java */
+/* JADX INFO: loaded from: classes9.dex */
+class ViewOnClickListenerC0267 implements View.OnClickListener {
+
+    /* JADX INFO: renamed from: ۥۤ۟ۥ, reason: contains not printable characters */
+    final /* synthetic */ C0271 f979;
+
+    @Override // android.view.View.OnClickListener
+    public void onClick(View view) {
+    }
+
+    ViewOnClickListenerC0267(C0271 c0271) {
+        this.f979 = c0271;
+    }
+}

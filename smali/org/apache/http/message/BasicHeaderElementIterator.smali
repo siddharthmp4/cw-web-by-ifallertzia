@@ -1,0 +1,122 @@
+###### Class org.apache.http.message.BasicHeaderElementIterator (org.apache.http.message.BasicHeaderElementIterator)
+.class public Lorg/apache/http/message/BasicHeaderElementIterator;
+.super Ljava/lang/Object;
+.source "BasicHeaderElementIterator.java"
+
+# interfaces
+.implements Lorg/apache/http/HeaderElementIterator;
+
+
+# annotations
+.annotation runtime Ljava/lang/Deprecated;
+.end annotation
+
+
+# direct methods
+.method public constructor <init>(Lorg/apache/http/HeaderIterator;)V
+    .registers 4
+    .param p1, "headerIterator"    # Lorg/apache/http/HeaderIterator;
+
+    .prologue
+    .line 38
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public constructor <init>(Lorg/apache/http/HeaderIterator;Lorg/apache/http/message/HeaderValueParser;)V
+    .registers 5
+    .param p1, "headerIterator"    # Lorg/apache/http/HeaderIterator;
+    .param p2, "parser"    # Lorg/apache/http/message/HeaderValueParser;
+
+    .prologue
+    .line 37
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+
+# virtual methods
+.method public hasNext()Z
+    .registers 3
+
+    .prologue
+    .line 39
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public final next()Ljava/lang/Object;
+    .registers 3
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/util/NoSuchElementException;
+        }
+    .end annotation
+
+    .prologue
+    .line 41
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public nextElement()Lorg/apache/http/HeaderElement;
+    .registers 3
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/util/NoSuchElementException;
+        }
+    .end annotation
+
+    .prologue
+    .line 40
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public remove()V
+    .registers 3
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/UnsupportedOperationException;
+        }
+    .end annotation
+
+    .prologue
+    .line 42
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method

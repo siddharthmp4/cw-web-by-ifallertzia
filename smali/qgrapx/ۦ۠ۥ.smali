@@ -1,0 +1,33 @@
+###### Class qgrapx.C0196 (qgrapx.ۦ۠ۥ)
+.class public Lqgrapx/ۦ۠ۥ;
+.super Lcom/google/gson/reflect/TypeToken;
+.source "NotesActivity.java"
+
+
+# annotations
+.annotation system Ldalvik/annotation/Signature;
+    value = {
+        "Lcom/google/gson/reflect/TypeToken<",
+        "Ljava/util/HashMap<",
+        "Ljava/lang/String;",
+        "Ljava/lang/Object;",
+        ">;>;"
+    }
+.end annotation
+
+
+# instance fields
+.field final synthetic ۦۥۥۥ:Lcom/careerwillapp/ABhi/NotesActivity;
+
+
+# direct methods
+.method public constructor <init>(Lcom/careerwillapp/ABhi/NotesActivity;)V
+    .registers 2
+
+    .line 222
+    iput-object p1, p0, Lqgrapx/ۦ۠ۥ;->ۦۥۥۥ:Lcom/careerwillapp/ABhi/NotesActivity;
+
+    invoke-direct {p0}, Lcom/google/gson/reflect/TypeToken;-><init>()V
+
+    return-void
+.end method

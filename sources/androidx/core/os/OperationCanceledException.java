@@ -1,0 +1,18 @@
+package androidx.core.os;
+
+import androidx.core.util.ObjectsCompat;
+
+/* JADX WARN: Classes with same name are omitted, all sources:
+  classes.dex
+  classes2.dex
+ */
+/* JADX INFO: loaded from: classes.dex */
+public class OperationCanceledException extends RuntimeException {
+    public OperationCanceledException() {
+        this(null);
+    }
+
+    public OperationCanceledException(String message) {
+        super(ObjectsCompat.toString(message, "The operation has been canceled."));
+    }
+}

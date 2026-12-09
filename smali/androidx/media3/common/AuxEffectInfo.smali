@@ -1,0 +1,116 @@
+###### Class androidx.media3.common.AuxEffectInfo (androidx.media3.common.AuxEffectInfo)
+.class public final Landroidx/media3/common/AuxEffectInfo;
+.super Ljava/lang/Object;
+.source "AuxEffectInfo.java"
+
+
+# static fields
+.field public static final NO_AUX_EFFECT_ID:I
+
+
+# instance fields
+.field public final effectId:I
+
+.field public final sendLevel:F
+
+
+# direct methods
+.method public constructor <init>(IF)V
+    .registers 3
+
+    .line 63
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput p1, p0, Landroidx/media3/common/AuxEffectInfo;->effectId:I
+
+    iput p2, p0, Landroidx/media3/common/AuxEffectInfo;->sendLevel:F
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public equals(Ljava/lang/Object;)Z
+    .registers 6
+
+    const/4 v0, 0x1
+
+    if-ne p0, p1, :cond_4
+
+    return v0
+
+    :cond_4
+    const/4 v1, 0x0
+
+    if-eqz p1, :cond_27
+
+    .line 73
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v2
+
+    invoke-virtual {p1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v3
+
+    if-eq v2, v3, :cond_12
+
+    goto :goto_27
+
+    .line 76
+    :cond_12
+    check-cast p1, Landroidx/media3/common/AuxEffectInfo;
+
+    iget v2, p0, Landroidx/media3/common/AuxEffectInfo;->effectId:I
+
+    .line 77
+    iget v3, p1, Landroidx/media3/common/AuxEffectInfo;->effectId:I
+
+    if-ne v2, v3, :cond_25
+
+    iget p1, p1, Landroidx/media3/common/AuxEffectInfo;->sendLevel:F
+
+    iget v2, p0, Landroidx/media3/common/AuxEffectInfo;->sendLevel:F
+
+    .line 78
+    invoke-static {p1, v2}, Ljava/lang/Float;->compare(FF)I
+
+    move-result p1
+
+    if-nez p1, :cond_25
+
+    goto :goto_26
+
+    :cond_25
+    move v0, v1
+
+    :goto_26
+    return v0
+
+    :cond_27
+    :goto_27
+    return v1
+.end method
+
+.method public hashCode()I
+    .registers 3
+
+    const/16 v0, 0x20f
+
+    iget v1, p0, Landroidx/media3/common/AuxEffectInfo;->effectId:I
+
+    add-int/2addr v0, v1
+
+    mul-int/lit8 v0, v0, 0x1f
+
+    iget v1, p0, Landroidx/media3/common/AuxEffectInfo;->sendLevel:F
+
+    .line 85
+    invoke-static {v1}, Ljava/lang/Float;->floatToIntBits(F)I
+
+    move-result v1
+
+    add-int/2addr v0, v1
+
+    return v0
+.end method

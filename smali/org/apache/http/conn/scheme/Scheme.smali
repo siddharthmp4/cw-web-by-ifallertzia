@@ -1,0 +1,146 @@
+###### Class org.apache.http.conn.scheme.Scheme (org.apache.http.conn.scheme.Scheme)
+.class public final Lorg/apache/http/conn/scheme/Scheme;
+.super Ljava/lang/Object;
+.source "Scheme.java"
+
+
+# annotations
+.annotation runtime Ljava/lang/Deprecated;
+.end annotation
+
+
+# direct methods
+.method public constructor <init>(Ljava/lang/String;Lorg/apache/http/conn/scheme/SocketFactory;I)V
+    .registers 6
+    .param p1, "name"    # Ljava/lang/String;
+    .param p2, "factory"    # Lorg/apache/http/conn/scheme/SocketFactory;
+    .param p3, "port"    # I
+
+    .prologue
+    .line 35
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+
+# virtual methods
+.method public equals(Ljava/lang/Object;)Z
+    .registers 4
+    .param p1, "obj"    # Ljava/lang/Object;
+
+    .prologue
+    .line 42
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public getDefaultPort()I
+    .registers 3
+
+    .prologue
+    .line 36
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public getName()Ljava/lang/String;
+    .registers 3
+
+    .prologue
+    .line 38
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public getSocketFactory()Lorg/apache/http/conn/scheme/SocketFactory;
+    .registers 3
+
+    .prologue
+    .line 37
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public hashCode()I
+    .registers 3
+
+    .prologue
+    .line 43
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public isLayered()Z
+    .registers 3
+
+    .prologue
+    .line 39
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public resolvePort(I)I
+    .registers 4
+    .param p1, "port"    # I
+
+    .prologue
+    .line 40
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public toString()Ljava/lang/String;
+    .registers 3
+
+    .prologue
+    .line 41
+    new-instance v0, Ljava/lang/RuntimeException;
+
+    const-string v1, "Stub!"
+
+    invoke-direct {v0, v1}, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method

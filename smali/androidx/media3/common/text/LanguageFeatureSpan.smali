@@ -1,0 +1,4 @@
+###### Class androidx.media3.common.text.LanguageFeatureSpan (androidx.media3.common.text.LanguageFeatureSpan)
+.class public interface abstract Landroidx/media3/common/text/LanguageFeatureSpan;
+.super Ljava/lang/Object;
+.source "LanguageFeatureSpan.java"

@@ -1,0 +1,15 @@
+###### Class androidx.media3.extractor.text.ttml.DeleteTextSpan (androidx.media3.extractor.text.ttml.DeleteTextSpan)
+.class final Landroidx/media3/extractor/text/ttml/DeleteTextSpan;
+.super Ljava/lang/Object;
+.source "DeleteTextSpan.java"
+
+
+# direct methods
+.method constructor <init>()V
+    .registers 1
+
+    .line 30
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method

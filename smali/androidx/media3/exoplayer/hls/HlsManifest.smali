@@ -1,0 +1,25 @@
+###### Class androidx.media3.exoplayer.hls.HlsManifest (androidx.media3.exoplayer.hls.HlsManifest)
+.class public final Landroidx/media3/exoplayer/hls/HlsManifest;
+.super Ljava/lang/Object;
+.source "HlsManifest.java"
+
+
+# instance fields
+.field public final mediaPlaylist:Landroidx/media3/exoplayer/hls/playlist/HlsMediaPlaylist;
+
+.field public final multivariantPlaylist:Landroidx/media3/exoplayer/hls/playlist/HlsMultivariantPlaylist;
+
+
+# direct methods
+.method constructor <init>(Landroidx/media3/exoplayer/hls/playlist/HlsMultivariantPlaylist;Landroidx/media3/exoplayer/hls/playlist/HlsMediaPlaylist;)V
+    .registers 3
+
+    .line 37
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Landroidx/media3/exoplayer/hls/HlsManifest;->multivariantPlaylist:Landroidx/media3/exoplayer/hls/playlist/HlsMultivariantPlaylist;
+
+    iput-object p2, p0, Landroidx/media3/exoplayer/hls/HlsManifest;->mediaPlaylist:Landroidx/media3/exoplayer/hls/playlist/HlsMediaPlaylist;
+
+    return-void
+.end method

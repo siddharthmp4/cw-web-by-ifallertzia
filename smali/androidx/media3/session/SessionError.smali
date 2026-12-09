@@ -1,0 +1,460 @@
+###### Class androidx.media3.session.SessionError (androidx.media3.session.SessionError)
+.class public final Landroidx/media3/session/SessionError;
+.super Ljava/lang/Object;
+.source "SessionError.java"
+
+
+# annotations
+.annotation system Ldalvik/annotation/MemberClasses;
+    value = {
+        Landroidx/media3/session/SessionError$Code;
+    }
+.end annotation
+
+
+# static fields
+.field static final DEFAULT_ERROR_MESSAGE:Ljava/lang/String; = "no error message provided"
+
+.field public static final ERROR_BAD_VALUE:I = -0x3
+
+.field public static final ERROR_INVALID_STATE:I = -0x2
+
+.field public static final ERROR_IO:I = -0x5
+
+.field public static final ERROR_NOT_SUPPORTED:I = -0x6
+
+.field public static final ERROR_PERMISSION_DENIED:I = -0x4
+
+.field public static final ERROR_SESSION_AUTHENTICATION_EXPIRED:I = -0x66
+
+.field public static final ERROR_SESSION_CONCURRENT_STREAM_LIMIT:I = -0x68
+
+.field public static final ERROR_SESSION_CONTENT_ALREADY_PLAYING:I = -0x6e
+
+.field public static final ERROR_SESSION_DISCONNECTED:I = -0x64
+
+.field public static final ERROR_SESSION_END_OF_PLAYLIST:I = -0x6d
+
+.field public static final ERROR_SESSION_NOT_AVAILABLE_IN_REGION:I = -0x6a
+
+.field public static final ERROR_SESSION_PARENTAL_CONTROL_RESTRICTED:I = -0x69
+
+.field public static final ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED:I = -0x67
+
+.field public static final ERROR_SESSION_SETUP_REQUIRED:I = -0x6c
+
+.field public static final ERROR_SESSION_SKIP_LIMIT_REACHED:I = -0x6b
+
+.field public static final ERROR_UNKNOWN:I = -0x1
+
+.field private static final FIELD_CODE:Ljava/lang/String;
+
+.field private static final FIELD_EXTRAS:Ljava/lang/String;
+
+.field private static final FIELD_MESSAGE:Ljava/lang/String;
+
+.field public static final INFO_CANCELLED:I = 0x1
+
+
+# instance fields
+.field public code:I
+
+.field public extras:Landroid/os/Bundle;
+
+.field public message:Ljava/lang/String;
+
+
+# direct methods
+.method static constructor <clinit>()V
+    .registers 1
+
+    const/4 v0, 0x0
+
+    .line 234
+    invoke-static {v0}, Landroidx/media3/common/util/Util;->intToStringMaxRadix(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Landroidx/media3/session/SessionError;->FIELD_CODE:Ljava/lang/String;
+
+    const/4 v0, 0x1
+
+    .line 235
+    invoke-static {v0}, Landroidx/media3/common/util/Util;->intToStringMaxRadix(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Landroidx/media3/session/SessionError;->FIELD_MESSAGE:Ljava/lang/String;
+
+    const/4 v0, 0x2
+
+    .line 236
+    invoke-static {v0}, Landroidx/media3/common/util/Util;->intToStringMaxRadix(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Landroidx/media3/session/SessionError;->FIELD_EXTRAS:Ljava/lang/String;
+
+    return-void
+.end method
+
+.method public constructor <init>(ILjava/lang/String;)V
+    .registers 4
+
+    .line 196
+    sget-object v0, Landroid/os/Bundle;->EMPTY:Landroid/os/Bundle;
+
+    invoke-direct {p0, p1, p2, v0}, Landroidx/media3/session/SessionError;-><init>(ILjava/lang/String;Landroid/os/Bundle;)V
+
+    return-void
+.end method
+
+.method public constructor <init>(ILjava/lang/String;Landroid/os/Bundle;)V
+    .registers 5
+
+    .line 207
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    const/4 v0, 0x1
+
+    if-ltz p1, :cond_a
+
+    if-ne p1, v0, :cond_9
+
+    goto :goto_a
+
+    :cond_9
+    const/4 v0, 0x0
+
+    .line 208
+    :cond_a
+    :goto_a
+    invoke-static {v0}, Landroidx/media3/common/util/Assertions;->checkArgument(Z)V
+
+    iput p1, p0, Landroidx/media3/session/SessionError;->code:I
+
+    iput-object p2, p0, Landroidx/media3/session/SessionError;->message:Ljava/lang/String;
+
+    iput-object p3, p0, Landroidx/media3/session/SessionError;->extras:Landroid/os/Bundle;
+
+    return-void
+.end method
+
+.method public static fromBundle(Landroid/os/Bundle;)Landroidx/media3/session/SessionError;
+    .registers 4
+
+    sget-object v0, Landroidx/media3/session/SessionError;->FIELD_CODE:Ljava/lang/String;
+
+    const/16 v1, 0x3e8
+
+    .line 252
+    invoke-virtual {p0, v0, v1}, Landroid/os/Bundle;->getInt(Ljava/lang/String;I)I
+
+    move-result v0
+
+    sget-object v1, Landroidx/media3/session/SessionError;->FIELD_MESSAGE:Ljava/lang/String;
+
+    const-string v2, ""
+
+    .line 253
+    invoke-virtual {p0, v1, v2}, Landroid/os/Bundle;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    sget-object v2, Landroidx/media3/session/SessionError;->FIELD_EXTRAS:Ljava/lang/String;
+
+    .line 254
+    invoke-virtual {p0, v2}, Landroid/os/Bundle;->getBundle(Ljava/lang/String;)Landroid/os/Bundle;
+
+    move-result-object p0
+
+    .line 255
+    new-instance v2, Landroidx/media3/session/SessionError;
+
+    if-nez p0, :cond_1c
+
+    sget-object p0, Landroid/os/Bundle;->EMPTY:Landroid/os/Bundle;
+
+    :cond_1c
+    invoke-direct {v2, v0, v1, p0}, Landroidx/media3/session/SessionError;-><init>(ILjava/lang/String;Landroid/os/Bundle;)V
+
+    return-object v2
+.end method
+
+.method public static getErrorCodeName(I)Ljava/lang/String;
+    .registers 2
+
+    const/16 v0, -0x64
+
+    if-eq p0, v0, :cond_40
+
+    const/4 v0, 0x1
+
+    if-eq p0, v0, :cond_3d
+
+    packed-switch p0, :pswitch_data_44
+
+    packed-switch p0, :pswitch_data_5a
+
+    const-string p0, "invalid error code"
+
+    return-object p0
+
+    :pswitch_10
+    const-string p0, "ERROR_UNKNOWN"
+
+    return-object p0
+
+    :pswitch_13
+    const-string p0, "ERROR_INVALID_STATE"
+
+    return-object p0
+
+    :pswitch_16
+    const-string p0, "ERROR_BAD_VALUE"
+
+    return-object p0
+
+    :pswitch_19
+    const-string p0, "ERROR_PERMISSION_DENIED"
+
+    return-object p0
+
+    :pswitch_1c
+    const-string p0, "ERROR_IO"
+
+    return-object p0
+
+    :pswitch_1f
+    const-string p0, "ERROR_NOT_SUPPORTED"
+
+    return-object p0
+
+    :pswitch_22
+    const-string p0, "ERROR_SESSION_AUTHENTICATION_EXPIRED"
+
+    return-object p0
+
+    :pswitch_25
+    const-string p0, "ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED"
+
+    return-object p0
+
+    :pswitch_28
+    const-string p0, "ERROR_SESSION_CONCURRENT_STREAM_LIMIT"
+
+    return-object p0
+
+    :pswitch_2b
+    const-string p0, "ERROR_SESSION_PARENTAL_CONTROL_RESTRICTED"
+
+    return-object p0
+
+    :pswitch_2e
+    const-string p0, "ERROR_SESSION_NOT_AVAILABLE_IN_REGION"
+
+    return-object p0
+
+    :pswitch_31
+    const-string p0, "ERROR_SESSION_SKIP_LIMIT_REACHED"
+
+    return-object p0
+
+    :pswitch_34
+    const-string p0, "ERROR_SESSION_SETUP_REQUIRED"
+
+    return-object p0
+
+    :pswitch_37
+    const-string p0, "ERROR_SESSION_END_OF_PLAYLIST"
+
+    return-object p0
+
+    :pswitch_3a
+    const-string p0, "ERROR_SESSION_CONTENT_ALREADY_PLAYING"
+
+    return-object p0
+
+    :cond_3d
+    const-string p0, "INFO_CANCELLED"
+
+    return-object p0
+
+    :cond_40
+    const-string p0, "ERROR_SESSION_DISCONNECTED"
+
+    return-object p0
+
+    nop
+
+    :pswitch_data_44
+    .packed-switch -0x6e
+        :pswitch_3a
+        :pswitch_37
+        :pswitch_34
+        :pswitch_31
+        :pswitch_2e
+        :pswitch_2b
+        :pswitch_28
+        :pswitch_25
+        :pswitch_22
+    .end packed-switch
+
+    :pswitch_data_5a
+    .packed-switch -0x6
+        :pswitch_1f
+        :pswitch_1c
+        :pswitch_19
+        :pswitch_16
+        :pswitch_13
+        :pswitch_10
+    .end packed-switch
+.end method
+
+
+# virtual methods
+.method public equals(Ljava/lang/Object;)Z
+    .registers 6
+
+    const/4 v0, 0x1
+
+    if-ne p0, p1, :cond_4
+
+    return v0
+
+    .line 220
+    :cond_4
+    instance-of v1, p1, Landroidx/media3/session/SessionError;
+
+    const/4 v2, 0x0
+
+    if-nez v1, :cond_a
+
+    return v2
+
+    .line 223
+    :cond_a
+    check-cast p1, Landroidx/media3/session/SessionError;
+
+    iget v1, p0, Landroidx/media3/session/SessionError;->code:I
+
+    .line 224
+    iget v3, p1, Landroidx/media3/session/SessionError;->code:I
+
+    if-ne v1, v3, :cond_1d
+
+    iget-object v1, p0, Landroidx/media3/session/SessionError;->message:Ljava/lang/String;
+
+    iget-object p1, p1, Landroidx/media3/session/SessionError;->message:Ljava/lang/String;
+
+    invoke-static {v1, p1}, Ljava/util/Objects;->equals(Ljava/lang/Object;Ljava/lang/Object;)Z
+
+    move-result p1
+
+    if-eqz p1, :cond_1d
+
+    goto :goto_1e
+
+    :cond_1d
+    move v0, v2
+
+    :goto_1e
+    return v0
+.end method
+
+.method public hashCode()I
+    .registers 3
+
+    iget v0, p0, Landroidx/media3/session/SessionError;->code:I
+
+    .line 229
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v0
+
+    iget-object v1, p0, Landroidx/media3/session/SessionError;->message:Ljava/lang/String;
+
+    filled-new-array {v0, v1}, [Ljava/lang/Object;
+
+    move-result-object v0
+
+    invoke-static {v0}, Ljava/util/Objects;->hash([Ljava/lang/Object;)I
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public toBundle()Landroid/os/Bundle;
+    .registers 4
+
+    .line 240
+    new-instance v0, Landroid/os/Bundle;
+
+    invoke-direct {v0}, Landroid/os/Bundle;-><init>()V
+
+    sget-object v1, Landroidx/media3/session/SessionError;->FIELD_CODE:Ljava/lang/String;
+
+    iget v2, p0, Landroidx/media3/session/SessionError;->code:I
+
+    .line 241
+    invoke-virtual {v0, v1, v2}, Landroid/os/Bundle;->putInt(Ljava/lang/String;I)V
+
+    sget-object v1, Landroidx/media3/session/SessionError;->FIELD_MESSAGE:Ljava/lang/String;
+
+    iget-object v2, p0, Landroidx/media3/session/SessionError;->message:Ljava/lang/String;
+
+    .line 242
+    invoke-virtual {v0, v1, v2}, Landroid/os/Bundle;->putString(Ljava/lang/String;Ljava/lang/String;)V
+
+    iget-object v1, p0, Landroidx/media3/session/SessionError;->extras:Landroid/os/Bundle;
+
+    .line 243
+    invoke-virtual {v1}, Landroid/os/Bundle;->isEmpty()Z
+
+    move-result v1
+
+    if-nez v1, :cond_22
+
+    sget-object v1, Landroidx/media3/session/SessionError;->FIELD_EXTRAS:Ljava/lang/String;
+
+    iget-object v2, p0, Landroidx/media3/session/SessionError;->extras:Landroid/os/Bundle;
+
+    .line 244
+    invoke-virtual {v0, v1, v2}, Landroid/os/Bundle;->putBundle(Ljava/lang/String;Landroid/os/Bundle;)V
+
+    :cond_22
+    return-object v0
+.end method
+
+###### Class androidx.media3.session.SessionError.Code (androidx.media3.session.SessionError$Code)
+.class public interface abstract annotation Landroidx/media3/session/SessionError$Code;
+.super Ljava/lang/Object;
+.source "SessionError.java"
+
+# interfaces
+.implements Ljava/lang/annotation/Annotation;
+
+
+# annotations
+.annotation system Ldalvik/annotation/EnclosingClass;
+    value = Landroidx/media3/session/SessionError;
+.end annotation
+
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x2609
+    name = "Code"
+.end annotation
+
+.annotation runtime Ljava/lang/annotation/Documented;
+.end annotation
+
+.annotation runtime Ljava/lang/annotation/Retention;
+    value = .enum Ljava/lang/annotation/RetentionPolicy;->SOURCE:Ljava/lang/annotation/RetentionPolicy;
+.end annotation
+
+.annotation runtime Ljava/lang/annotation/Target;
+    value = {
+        .enum Ljava/lang/annotation/ElementType;->TYPE_USE:Ljava/lang/annotation/ElementType;
+    }
+.end annotation

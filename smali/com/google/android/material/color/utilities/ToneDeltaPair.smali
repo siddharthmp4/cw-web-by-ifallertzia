@@ -1,0 +1,115 @@
+###### Class com.google.android.material.color.utilities.ToneDeltaPair (com.google.android.material.color.utilities.ToneDeltaPair)
+.class public final Lcom/google/android/material/color/utilities/ToneDeltaPair;
+.super Ljava/lang/Object;
+.source "ToneDeltaPair.java"
+
+
+# annotations
+.annotation build Landroidx/annotation/RestrictTo;
+    value = {
+        .enum Landroidx/annotation/RestrictTo$Scope;->LIBRARY_GROUP:Landroidx/annotation/RestrictTo$Scope;
+    }
+.end annotation
+
+
+# instance fields
+.field private final delta:D
+
+.field private final polarity:Lcom/google/android/material/color/utilities/TonePolarity;
+
+.field private final roleA:Lcom/google/android/material/color/utilities/DynamicColor;
+
+.field private final roleB:Lcom/google/android/material/color/utilities/DynamicColor;
+
+.field private final stayTogether:Z
+
+
+# direct methods
+.method public constructor <init>(Lcom/google/android/material/color/utilities/DynamicColor;Lcom/google/android/material/color/utilities/DynamicColor;DLcom/google/android/material/color/utilities/TonePolarity;Z)V
+    .registers 7
+    .param p1    # Lcom/google/android/material/color/utilities/DynamicColor;
+        .annotation build Landroidx/annotation/NonNull;
+        .end annotation
+    .end param
+    .param p2    # Lcom/google/android/material/color/utilities/DynamicColor;
+        .annotation build Landroidx/annotation/NonNull;
+        .end annotation
+    .end param
+    .param p5    # Lcom/google/android/material/color/utilities/TonePolarity;
+        .annotation build Landroidx/annotation/NonNull;
+        .end annotation
+    .end param
+
+    .line 79
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    .line 80
+    iput-object p1, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->roleA:Lcom/google/android/material/color/utilities/DynamicColor;
+
+    .line 81
+    iput-object p2, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->roleB:Lcom/google/android/material/color/utilities/DynamicColor;
+
+    .line 82
+    iput-wide p3, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->delta:D
+
+    .line 83
+    iput-object p5, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->polarity:Lcom/google/android/material/color/utilities/TonePolarity;
+
+    .line 84
+    iput-boolean p6, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->stayTogether:Z
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public getDelta()D
+    .registers 3
+
+    .line 98
+    iget-wide v0, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->delta:D
+
+    return-wide v0
+.end method
+
+.method public getPolarity()Lcom/google/android/material/color/utilities/TonePolarity;
+    .registers 2
+    .annotation build Landroidx/annotation/NonNull;
+    .end annotation
+
+    .line 103
+    iget-object v0, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->polarity:Lcom/google/android/material/color/utilities/TonePolarity;
+
+    return-object v0
+.end method
+
+.method public getRoleA()Lcom/google/android/material/color/utilities/DynamicColor;
+    .registers 2
+    .annotation build Landroidx/annotation/NonNull;
+    .end annotation
+
+    .line 89
+    iget-object v0, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->roleA:Lcom/google/android/material/color/utilities/DynamicColor;
+
+    return-object v0
+.end method
+
+.method public getRoleB()Lcom/google/android/material/color/utilities/DynamicColor;
+    .registers 2
+    .annotation build Landroidx/annotation/NonNull;
+    .end annotation
+
+    .line 94
+    iget-object v0, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->roleB:Lcom/google/android/material/color/utilities/DynamicColor;
+
+    return-object v0
+.end method
+
+.method public getStayTogether()Z
+    .registers 2
+
+    .line 107
+    iget-boolean v0, p0, Lcom/google/android/material/color/utilities/ToneDeltaPair;->stayTogether:Z
+
+    return v0
+.end method
