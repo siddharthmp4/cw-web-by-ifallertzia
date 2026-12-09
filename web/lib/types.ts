@@ -73,6 +73,8 @@ export interface ApiResult<T> {
   data: T;
   message?: string;
   upstream: "live" | "demo";
+  /** machine code for the failure, e.g. NOT_SIGNED_IN */
+  code?: string;
   /** raw upstream answer (responseCode / message / body) when a call was rejected */
   raw?: { responseCode?: string; message?: string };
   body?: string;

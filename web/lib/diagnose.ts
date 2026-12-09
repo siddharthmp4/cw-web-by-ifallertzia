@@ -34,15 +34,23 @@ export function diagnose<T>(res: ApiResult<T> | undefined, fallback = "Unknown e
       ],
     };
   }
+  if (res.code === "NOT_SIGNED_IN") {
+    return {
+      status: "FAILED",
+      code: "NOT_SIGNED_IN",
+      reason: "The session was still being set up when this loaded.",
+      fixes: ["Retry — it normally works on the second try.", "Reload the page."],
+    };
+  }
   if (status === 401 || status === 403) {
     return {
       status: "FAILED",
       code: "NOT_AUTHORISED",
-      reason: `The server rejected the request (${status})${message ? `: ${message}` : "."}`,
+      reason: `The service refused this request (${status})${message ? `: ${message}` : "."}`,
       fixes: [
-        "Sign in again with your email and password.",
-        "Add your 16-character access key.",
-        "This content may need a paid subscription.",
+        "Retry once — the session may have just been refreshed.",
+        "This item may need a paid subscription.",
+        "Open the connection test to see which step failed.",
       ],
     };
   }

@@ -67,9 +67,6 @@ export function Failure<T>({
             <Link href="/status" className="rounded-full border border-rose-400/60 px-2.5 py-1 text-[11px] font-semibold">
               Connection test
             </Link>
-            <Link href="/login" className="rounded-full border border-rose-400/60 px-2.5 py-1 text-[11px] font-semibold">
-              Sign in
-            </Link>
           </div>
         </div>
       </div>

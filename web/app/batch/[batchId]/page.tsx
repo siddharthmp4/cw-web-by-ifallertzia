@@ -7,6 +7,7 @@ import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { BookIcon, ChevronRight, DownloadIcon, HeartIcon, ShareIcon } from "@/components/icons";
 import { Failure } from "@/components/Failure";
 import { useApi } from "@/components/useApi";
+import { useSession } from "@/components/useSession";
 import { getFavourites, subscribe, toggleFavourite } from "@/lib/store";
 import type { Batch, Subject } from "@/lib/types";
 
@@ -15,8 +16,10 @@ export default function BatchPage() {
   const { batchId } = useParams<{ batchId: string }>();
   const id = String(batchId);
   const [paid, setPaid] = useState(false);
-  const subjects = useApi<Subject[]>(`/api/cw/subjects/${id}${paid ? "?paid=1" : ""}`, [paid]);
-  const feed = useApi<{ items: Batch[] }>(`/api/cw/batches?page=1&limit=50`);
+  const session = useSession();
+  const ready = session.state === "active";
+  const subjects = useApi<Subject[]>(ready ? `/api/cw/subjects/${id}${paid ? "?paid=1" : ""}` : null, [paid]);
+  const feed = useApi<{ items: Batch[] }>(ready ? `/api/cw/batches?page=1&limit=50` : null);
   const batch = feed.data?.items.find((b) => String(b.id) === id);
 
   useEffect(() => {

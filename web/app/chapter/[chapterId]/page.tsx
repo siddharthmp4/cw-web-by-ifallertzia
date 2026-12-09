@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { BookIcon, ChevronRight, PlayIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
+import { useSession } from "@/components/useSession";
 import type { Topic } from "@/lib/types";
 
 type Kind = "class" | "notes" | "dpp";
@@ -21,7 +22,11 @@ function ChapterInner() {
   const params = useSearchParams();
   const batchId = params.get("batchId") ?? "";
   const [kind, setKind] = useState<Kind>("class");
-  const topics = useApi<Topic[]>(`/api/cw/topics/${encodeURIComponent(chapterId)}?kind=${kind}`, [kind]);
+  const session = useSession();
+  const topics = useApi<Topic[]>(
+    session.state === "active" ? `/api/cw/topics/${encodeURIComponent(chapterId)}?kind=${kind}` : null,
+    [kind],
+  );
 
   // reset scroll on tab change like a ViewPager page
   useEffect(() => {

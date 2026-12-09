@@ -53,13 +53,12 @@ const ctxHeaders = async (ctx: CallContext) => {
 /**
  * Content routes, exactly as the app builds them.
  *
- *   batch lists           apiHost + apiRoutes + /batches
- *   free / paid content   apiHost + apiRoutes + /cw-batch-…   (free)
- *                         apiHost + apiRoutes + /api/{ver}/batch-…   (paid)
+ *   batch list / search   apiHost + apiRoutes + /batches[/search]
+ *   signed content        apiHost + apiRoutes + /cw-batch-…        (free)
+ *                         apiHost + apiRoutes + /api/{ver}/batch-… (paid)
  *
- * `paid` picks the branch the app picks from its stored subscription flag; the
- * preview flag the pages pass is only a hint, so content that is free for this
- * account still loads when the hint says otherwise.
+ * Only the per-batch routes carry the `cw-` (or versioned) prefix; the batch feed
+ * and its search are served from the plain path.
  */
 function contentUrl(
   config: { apiHost: string; apiRoutes: string; apiVersion: string },
@@ -67,6 +66,8 @@ function contentUrl(
   paid = false,
 ) {
   const base = `${config.apiHost}${config.apiRoutes}`;
+  const isPerBatch = route.startsWith("/batch-") || route.startsWith("/cw-batch-");
+  if (!isPerBatch) return `${base}${route}`;
   if (!paid) return `${base}${route.startsWith("/cw-") ? route : `/cw-${route.slice(1)}`}`;
   return `${base}/api/${config.apiVersion}${route}`;
 }
