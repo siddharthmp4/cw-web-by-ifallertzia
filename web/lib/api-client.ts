@@ -86,7 +86,8 @@ export async function buildHeaders(input: SigningInput): Promise<Record<string, 
     "Content-Type": "application/json",
     "MadX-Auth-Key": timestampKey(ts),
     "MadX-Auth-Signature": await signTimestamp(ts, input.secret || DEFAULT_SECRET),
-    "X-Auth-Key": input.authKey || "",
+    // only when there is a key: an empty X-Auth-Key header is read as a bad key
+    ...(input.authKey ? { "X-Auth-Key": input.authKey } : {}),
   };
 }
 
