@@ -393,31 +393,30 @@ export async function loginWithPassword(
     };
   }
 
-  // The app's login screen has one account field. It posts the value three ways
-  // so whichever key the server reads is filled: `email` (the field name the app
-  // actually uses), `number` and `userid`.
-  const body = {
-    email: account,
-    number: account,
-    userid: account,
-    password,
-    webLogin: true,
-    deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
-    deviceType: "android",
-    deviceModel: "web",
-    deviceVersion: "1",
-    deviceToken: ctx.clientId ?? "cwbyifallertzia",
-  };
+  // Two shapes, exactly as the app picks between them:
+  //   webLogin on  → apiHost + apiRoutes + "/login-other",  body {userid, password}
+  //   webLogin off → apiHost + "/api/" + apiVersion + "/login-other",
+  //                  body {email, password, deviceIMEI, …}
+  // The remote config reports webLogin = true, so the first shape is the one the
+  // service accepts.
+  const payload = config.webLogin
+    ? { userid: account, password }
+    : {
+        email: account,
+        password,
+        deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
+        deviceType: "android",
+        deviceModel: "web",
+        deviceVersion: "1",
+        deviceToken: ctx.clientId ?? "cwbyifallertzia",
+      };
+
+  const url = config.webLogin
+    ? `${config.apiHost}${config.apiRoutes}/login-other`
+    : `${config.apiHost}/api/${config.apiVersion}/login-other`;
 
   try {
-    // The app builds this URL as apiHost + apiRoutes + "/login-other" — no
-    // `/api/{version}` segment (that prefix belongs to content routes only).
-    const url = `${config.apiHost}${config.apiRoutes}/login-other`;
-    const res = await signedFetch(url, {
-      method: "POST",
-      headers,
-      body,
-    });
+    const res = await signedFetch(url, { method: "POST", headers, body: payload });
     const json = res.json;
     const data = json?.data;
     const token = data?.token ?? json?.token ?? "";
