@@ -16,6 +16,7 @@ import { useApi } from "@/components/useApi";
 import { addDownload, addHistory, getHistory, subscribe } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
+import { Failure } from "@/components/Failure";
 import type { Lecture, NoteDoc } from "@/lib/types";
 import { useEffect } from "react";
 
@@ -28,7 +29,9 @@ function TopicInner() {
   const isNotes = kind === "notes" || kind === "dpp";
 
   const lectures = useApi<Lecture[]>(isNotes ? null : `/api/cw/lectures/${batchId}?topicId=${topicId}`);
-  const notes = useApi<NoteDoc[]>(isNotes ? `/api/cw/notes/${batchId}?topicId=${topicId}` : null);
+  const notes = useApi<NoteDoc[]>(
+    isNotes ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}` : null,
+  );
   const [watchedIds, setWatchedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -137,7 +140,19 @@ function TopicInner() {
 
         {isNotes && (
           <>
-            {notes.loading ? (
+            {notes.error && !notes.loading ? (
+              <Failure
+                result={{
+                  ok: false,
+                  status: notes.status ?? 0,
+                  data: null,
+                  message: notes.error,
+                  upstream: notes.upstream ?? "live",
+                }}
+                title="Notes could not be loaded"
+                onRetry={notes.reload}
+              />
+            ) : notes.loading ? (
               <ul className="space-y-2">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <li key={i} className="skeleton h-16 rounded-xl" />

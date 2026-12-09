@@ -9,6 +9,7 @@ import { ChevronRight, DownloadIcon, InfoIcon, PlayIcon, PdfIcon } from "@/compo
 import { useApi } from "@/components/useApi";
 import { decodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
+import { Failure } from "@/components/Failure";
 import { addDownload, addHistory, getHistory, savePosition, subscribe } from "@/lib/store";
 import type { Lecture, NoteDoc, PlaybackSource } from "@/lib/types";
 
@@ -68,9 +69,17 @@ function WatchInner() {
           <div className="skeleton aspect-video w-full rounded-xl" />
         )}
         {playback.error && !playback.data && (
-          <div className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">
-            Could not resolve this lecture: {playback.error}
-          </div>
+          <Failure
+            result={{
+              ok: false,
+              status: playback.status ?? 0,
+              data: null,
+              message: playback.error,
+              upstream: playback.upstream ?? "live",
+            }}
+            title="This lecture could not be opened"
+            onRetry={playback.reload}
+          />
         )}
         {playback.data && (
           <VideoPlayer source={playback.data} startAt={saved} onProgress={onProgress} />
