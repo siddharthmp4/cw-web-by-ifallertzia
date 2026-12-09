@@ -7,7 +7,6 @@ import { Header, PageContainer } from "@/components/Shell";
 import { VideoPlayer } from "@/components/Player";
 import { ChevronRight, DownloadIcon, InfoIcon, PlayIcon, PdfIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
-import { useSession } from "@/components/useSession";
 import { decodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
 import { Failure } from "@/components/Failure";
@@ -25,13 +24,9 @@ function WatchInner() {
     [raw, lectureId],
   );
 
-  const session = useSession();
-  const ready = session.state === "active";
   const notesTopic = String(lecture.topicId ?? "");
   const notes = useApi<NoteDoc[]>(
-    ready && notesTopic
-      ? `/api/cw/notes/${batchId}?topicId=${notesTopic}&chapterId=${String(lecture.chapterId ?? "")}`
-      : null,
+    notesTopic ? `/api/cw/notes/${batchId}?topicId=${notesTopic}` : null,
   );
 
   const playUrl = useMemo(() => {
@@ -40,7 +35,7 @@ function WatchInner() {
     return `/api/cw/play/${lectureId}?${qs.toString()}`;
   }, [lectureId, batchId, raw]);
 
-  const playback = useApi<PlaybackSource>(ready ? playUrl : null);
+  const playback = useApi<PlaybackSource>(playUrl);
 
   const saved = useMemo(() => {
     const h = getHistory().find((x) => String(x.id) === String(lectureId));

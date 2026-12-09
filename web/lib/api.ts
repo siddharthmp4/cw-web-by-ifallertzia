@@ -66,23 +66,36 @@ function contentUrl(
   paid = false,
 ) {
   const base = `${config.apiHost}${config.apiRoutes}`;
-  const isPerBatch = route.startsWith("/batch-") || route.startsWith("/cw-batch-");
-  if (!isPerBatch) return `${base}${route}`;
-  if (!paid) return `${base}${route.startsWith("/cw-") ? route : `/cw-${route.slice(1)}`}`;
+  if (!paid) return `${base}${route}`;
   return `${base}/api/${config.apiVersion}${route}`;
 }
 
-/** Try the free (cw-) route first and fall back to the paid one, like the app. */
+/**
+ * Ask for a route in the order the app would, and stop at the first answer that
+ * actually carries data.
+ *
+ *   1. the plain path under apiRoutes            (what this deployment serves)
+ *   2. the same route with a `cw-` prefix        (older free branch of the app)
+ *   3. the versioned paid path                   (subscribed accounts)
+ *
+ * A 200 with an empty body or `success:false` is not a hit, so a miss on the
+ * first shape falls through instead of rendering an empty list.
+ */
 async function tryContent<T>(
   config: { apiHost: string; apiRoutes: string; apiVersion: string },
   route: string,
   paidHint: boolean,
   send: (url: string) => Promise<{ status: number; json: any; text: string }>,
 ) {
-  const order = paidHint ? [true, false] : [false, true];
+  const base = `${config.apiHost}${config.apiRoutes}`;
+  const plain = `${base}${route}`;
+  const cw = `${base}/cw-${route.replace(/^\//, "")}`;
+  const paid = `${base}/api/${config.apiVersion}${route}`;
+  const order = paidHint ? [paid, plain, cw] : [plain, cw, paid];
+
   let last: { status: number; json: any; text: string } = { status: 0, json: null, text: "" };
-  for (const paid of order) {
-    const res = await send(contentUrl(config, route, paid));
+  for (const url of order) {
+    const res = await send(url);
     last = res;
     const ok = res.status >= 200 && res.status < 400 && res.json && res.json?.success !== false;
     if (ok) return res;
@@ -313,22 +326,24 @@ export async function resolvePlayback(
 
   return call(
     async () => {
-      // step 1 — the app asks for the class detail two ways:
-      //   free → /cw-batch-detail/{batchId}?redirectBy=mybatch&pToken=&chapterId=0
-      //          (with ?videoId= when it has no chapter context)
-      //   paid → /api/{version}/class-detail/{videoId}
+      // step 1 — class detail. The app derives it from the topic row: with a
+      // chapterId it asks /batch-detail/{batchId}?redirectBy=mybatch&topicId=…,
+      // otherwise ?videoId=…. tryContent walks the plain path first, then the
+      // cw- variant, then the versioned class-detail route.
       const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
-      const detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) => {
-        if (url.includes("/cw-")) {
-          return signedFetch(url, {
-            headers,
-            query: hasChapter
-              ? { redirectBy: "mybatch", topicId: String((lecture as any).topicId ?? ""), pToken: "", chapterId: String((lecture as any).chapterId) }
-              : { redirectBy: "mybatch", videoId, pToken: "", chapterId: "0" },
-          });
-        }
-        return signedFetch(`${url.replace(`/batch-detail/${batchId}`, `/class-detail/${videoId}`)}`, { headers });
-      });
+      const detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
+        signedFetch(url, {
+          headers,
+          query: hasChapter
+            ? {
+                redirectBy: "mybatch",
+                topicId: String((lecture as any).topicId ?? ""),
+                chapterId: String((lecture as any).chapterId),
+                pToken: "",
+              }
+            : { redirectBy: "mybatch", videoId, chapterId: "0", pToken: "" },
+        }),
+      );
 
       const detailNode =
         detail.json?.data?.class_detail ?? detail.json?.data?.classDetail ?? {};

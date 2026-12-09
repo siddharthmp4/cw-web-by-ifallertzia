@@ -5,18 +5,12 @@ import { useParams } from "next/navigation";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { ChevronRight, GridIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
-import { useSession } from "@/components/useSession";
 import type { Chapter } from "@/lib/types";
 
 /** Chapter list for a subject. */
 export default function SubjectPage() {
   const { batchId, subjectId } = useParams<{ batchId: string; subjectId: string }>();
-  const session = useSession();
-  const chapters = useApi<Chapter[]>(
-    session.state === "active"
-      ? `/api/cw/chapters/${batchId}?subjectId=${encodeURIComponent(subjectId)}`
-      : null,
-  );
+  const chapters = useApi<Chapter[]>(`/api/cw/chapters/${batchId}?subjectId=${encodeURIComponent(subjectId)}`);
 
   return (
     <>

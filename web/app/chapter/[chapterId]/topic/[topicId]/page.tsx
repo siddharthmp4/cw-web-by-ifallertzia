@@ -13,7 +13,6 @@ import {
   ShareIcon,
 } from "@/components/icons";
 import { useApi } from "@/components/useApi";
-import { useSession } from "@/components/useSession";
 import { addDownload, addHistory, getHistory, subscribe } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
@@ -29,13 +28,9 @@ function TopicInner() {
   const kind = params.get("kind") ?? "class";
   const isNotes = kind === "notes" || kind === "dpp";
 
-  const session = useSession();
-  const ready = session.state === "active";
-  const lectures = useApi<Lecture[]>(
-    !ready || isNotes ? null : `/api/cw/lectures/${batchId}?topicId=${topicId}`,
-  );
+  const lectures = useApi<Lecture[]>(isNotes ? null : `/api/cw/lectures/${batchId}?topicId=${topicId}`);
   const notes = useApi<NoteDoc[]>(
-    ready && isNotes ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}` : null,
+    isNotes ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}` : null,
   );
   const [watchedIds, setWatchedIds] = useState<string[]>([]);
 
