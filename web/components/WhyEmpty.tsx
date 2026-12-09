@@ -86,19 +86,23 @@ export function WhyEmpty({
             </p>
           ))}
           {playback && Boolean((playback as any).drm) && (
-            <p className="flex flex-wrap gap-x-2">
-              <span
-                className={(playback as any).drm.link ? "text-emerald-600" : "text-rose-600"}
-              >
-                {String((playback as any).drm.status ?? 0).padStart(3, " ")}
-              </span>
-              <span className="text-muted">drm link</span>
-              <span className="opacity-70">
-                {(playback as any).drm.link
-                  ? "stream link issued"
-                  : `no stream link${(playback as any).drm.message ? ` · ${(playback as any).drm.message}` : ""}`}
-              </span>
-            </p>
+            <>
+              {((playback as any).drm.variants ?? []).map((v: any) => (
+                <p key={v.route} className="flex flex-wrap gap-x-2">
+                  <span className={v.hasLink ? "text-emerald-600" : "text-rose-600"}>
+                    {String(v.status ?? 0).padStart(3, " ")}
+                  </span>
+                  <span className="text-muted">drm {v.route}</span>
+                  <span className="opacity-70">
+                    {v.hasLink ? "stream link issued" : `no link${v.message ? ` · ${v.message}` : ""}`}
+                  </span>
+                </p>
+              ))}
+              <p className="flex flex-wrap gap-x-2">
+                <span className="text-muted">sent to drm</span>
+                <span className="break-all opacity-70">{String((playback as any).drm.sent ?? "")}</span>
+              </p>
+            </>
           )}
           {playback && (
             <p className="flex flex-wrap gap-x-2 border-t border-line pt-1">
