@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { BookIcon, ChevronRight, DownloadIcon, HeartIcon, ShareIcon } from "@/components/icons";
 import { Failure } from "@/components/Failure";
+import { WhyEmpty } from "@/components/WhyEmpty";
 import { useApi } from "@/components/useApi";
 import { getFavourites, subscribe, toggleFavourite } from "@/lib/store";
 import type { Batch, Subject } from "@/lib/types";
@@ -105,7 +106,10 @@ export default function BatchPage() {
             ))}
           </ul>
         ) : (subjects.data ?? []).length === 0 ? (
-          <EmptyState icon={<BookIcon size={32} />} title="No subjects found" hint="This batch has no published subjects yet." />
+          <>
+            <EmptyState icon={<BookIcon size={32} />} title="No subjects found" hint="This batch has no published subjects yet." />
+            <WhyEmpty batchId={id} />
+          </>
         ) : (
           <ul className="space-y-2">
             {(subjects.data ?? []).map((s) => (
