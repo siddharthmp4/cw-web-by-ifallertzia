@@ -20,6 +20,7 @@ function ChapterInner() {
   const { chapterId } = useParams<{ chapterId: string }>();
   const params = useSearchParams();
   const batchId = params.get("batchId") ?? "";
+  const subjectId = params.get("subjectId") ?? "";
   const [kind, setKind] = useState<Kind>("class");
   const topics = useApi<Topic[]>(`/api/cw/topics/${encodeURIComponent(chapterId)}?kind=${kind}`, [kind]);
 
@@ -65,8 +66,8 @@ function ChapterInner() {
                 <Link
                   href={
                     kind === "class"
-                      ? `/chapter/${chapterId}/topic/${t.id}?batchId=${batchId}`
-                      : `/chapter/${chapterId}/topic/${t.id}?batchId=${batchId}&kind=${kind}`
+                      ? `/chapter/${chapterId}/topic/${t.id}?batchId=${batchId}&subjectId=${encodeURIComponent(subjectId)}`
+                      : `/chapter/${chapterId}/topic/${t.id}?batchId=${batchId}&kind=${kind}&subjectId=${encodeURIComponent(subjectId)}`
                   }
                   className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-sm hover:border-brand/40"
                 >
