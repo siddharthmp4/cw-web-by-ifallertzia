@@ -10,7 +10,7 @@ import { BookIcon, ChevronRight, PlayIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
 import type { Lecture, NoteDoc } from "@/lib/types";
 import { encodeLecture } from "@/lib/enc";
-import { mediaUrl } from "@/lib/media";
+import { NoteList } from "@/components/NoteList";
 
 type Kind = "class" | "notes" | "dpp";
 const TABS: Array<{ id: Kind; label: string }> = [
@@ -174,27 +174,7 @@ function ChapterInner() {
         )}
 
         {kind !== "class" && !docs.loading && !docs.error && (docs.data ?? []).length > 0 && (
-          <ul className="space-y-2">
-            {(docs.data ?? []).map((doc) => (
-              <li
-                key={String(doc.id)}
-                className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-sm"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{doc.docTitle}</span>
-                  <span className="block text-[11px] text-muted">{doc.size ? `· ${doc.size}` : ""}</span>
-                </span>
-                <a
-                  href={mediaUrl(doc.docUrl)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-brand"
-                >
-                  View
-                </a>
-              </li>
-            ))}
-          </ul>
+          <NoteList docs={docs.data ?? []} batchId={batchId} />
         )}
 
       </PageContainer>

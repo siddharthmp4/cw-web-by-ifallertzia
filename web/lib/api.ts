@@ -432,51 +432,56 @@ export async function listNotes(
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
 
-  // Theory notes hang off a topic:  /batch-notes/{batchId}?topicId={id}
-  // DPP PDFs hang off a chapter:   /batch-notes/{batchId}
-  //                                  ?type=dpppdf&subjectId=&chapterId=
-  // Those are the two shapes the app sends; anything else comes back 400.
-  const fetchNotes = (tid: string, chap: string) =>
-    tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
-      signedFetch(url, {
-        headers,
-        query:
-          kind === "dpp"
-            ? {
-                type: "dpppdf",
-                ...(subjectId ? { subjectId } : {}),
-                ...(chap ? { chapterId: chap } : {}),
-                ...(tid ? { topicId: tid } : {}),
-              }
-            : { ...(tid ? { topicId: tid } : {}), ...(chap ? { chapterId: chap } : {}) },
-      }),
-    );
+  // The app has two shapes and both are still served:
+  //   free  → {apiHost}{apiRoutes}/cw-batch-notes/{batchId}?topicId={topicId}
+  //   paid  → {apiHost}{apiRoutes}/api/{ver}/batch-notes/{batchId}?topicId=…
+  // Notes answer with `notesDetails`; DPP with `notesList` and
+  // ?type=dpppdf&subjectId=&chapterId= (no topic).
+  const fetchNotes = async (tid: string, chap: string) => {
+    const query: Record<string, string> =
+      kind === "dpp"
+        ? {
+            type: "dpppdf",
+            ...(subjectId ? { subjectId } : {}),
+            ...(chap ? { chapterId: chap } : {}),
+          }
+        : { ...(tid ? { topicId: tid } : {}) };
+    const base = `${config.apiHost}${config.apiRoutes}`;
+    const routes = [`/cw-batch-notes/${batchId}`, `/batch-notes/${batchId}`];
+    let last: { status: number; json: any } = { status: 0, json: null };
+    for (const r of routes) {
+      const res = await signedFetch(`${base}${r}`, { headers, query });
+      last = res;
+      const ok = res.status >= 200 && res.status < 400 && res.json?.success !== false;
+      if (ok) return res;
+    }
+    return last;
+  };
 
   return call(
     async () => {
-      // the id the call needs is in hand
+      // the id this call needs is in hand
       if (kind === "notes" ? topicId : chapterId || topicId) {
         return fetchNotes(topicId, chapterId || topicId);
       }
 
-      // no id yet: walk the level above and merge, so the tab is not blank
+      // no id yet: walk the level above, so the tab is populated instead of blank
       const merged: Record<string, unknown>[] = [];
       if (kind === "dpp" && subjectId) {
         const chapters = await listChapters(batchId, subjectId, ctx, paid);
         for (const ch of chapters.data ?? []) {
           const res = await fetchNotes("", String((ch as any).id ?? ""));
-          merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notesDetails"]) as any[]));
+          merged.push(...(pickList(res.json, ["notesList", "notesDetails", "dppPdfList"]) as any[]));
         }
       } else {
         const topics = await listTopics(batchId, kind, ctx, paid, subjectId, chapterId);
         for (const t of topics.data ?? []) {
           const res = await fetchNotes(String((t as any).id ?? ""), chapterId);
-          merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notesDetails"]) as any[]));
+          merged.push(...(pickList(res.json, ["notesDetails", "notesList", "dppPdfList"]) as any[]));
         }
       }
       return { status: 200, json: { data: { notesList: merged } } };
     },
-    // notes → notesDetails, DPP → notesList
     (json) =>
       pickList(json, [
         "notesDetails",
