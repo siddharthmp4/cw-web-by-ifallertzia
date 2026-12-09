@@ -358,11 +358,12 @@ export function normaliseNumber(input: string) {
 }
 
 /**
- * Number + password sign-in — the same call the mobile app makes.
+ * Number + password sign-in — the same call the mobile app makes, with the same
+ * field names and the same signed headers.
  *
  *   POST {apiHost}/api/{apiVersion}/login-other
- *   { number, password, webLogin: true, deviceIMEI, deviceType, deviceModel,
- *     deviceVersion, deviceToken }
+ *   { email, number, userid, password, webLogin: true,
+ *     deviceIMEI, deviceType, deviceModel, deviceVersion, deviceToken }
  *
  * Upstream answers with `{ data: { token } }`; a rejection carries
  * `responseMessage` (or `message`), which is what the user is shown.
@@ -385,7 +386,14 @@ export async function loginWithPassword(
     };
   }
 
-  const extra = {
+  // The app's login screen has one account field. It posts the value three ways
+  // so whichever key the server reads is filled: `email` (the field name the app
+  // actually uses), `number` and `userid`.
+  const body = {
+    email: account,
+    number: account,
+    userid: account,
+    password,
     webLogin: true,
     deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
     deviceType: "android",
@@ -398,7 +406,7 @@ export async function loginWithPassword(
     const res = await signedFetch(`${config.apiHost}/api/${config.apiVersion}/login-other`, {
       method: "POST",
       headers,
-      body: { number: account, password, ...extra },
+      body,
     });
     const json = res.json;
     const data = json?.data;

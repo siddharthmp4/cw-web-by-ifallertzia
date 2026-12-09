@@ -34,10 +34,16 @@ npm run build && npm start
 
 ## Signing in
 
-Nothing loads until you sign in. `/login` asks for your **mobile number and
-password** (a 16-character access key can be added under **Access key**) — the
-same sign-in the mobile app uses, so the number goes in without +91. Every page
-and API route stays closed until the session cookie is set.
+The site signs itself in on first load with the account configured in
+`lib/account.ts` (`CW_LOGIN_NUMBER` / `CW_LOGIN_PASSWORD`), so visitors land
+straight on the batches list. The sign-in screen is only shown if that account is
+not configured or the visitor opens `Sign in manually`.
+
+If a request cannot reach the API the page says so — **FAILED**, with the reason —
+and offers Retry. It never reports the account as wrong.
+
+Saved logins are encrypted server-side; the values baked into `lib/account.ts`
+are the defaults the automatic sign-in uses.
 
 **Remember this login** saves the credentials server-side so a returning visit
 can be restored with one tap. They are encrypted with AES-256-GCM before being

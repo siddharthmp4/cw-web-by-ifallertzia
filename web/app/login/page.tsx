@@ -1,127 +1,85 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
-import { CheckIcon, InfoIcon, KeyIcon, UserIcon } from "@/components/icons";
 
 /**
- * Sign-in screen. This is the landing page until a session exists — nothing else
- * loads before it. The account number and password (or an existing token), with
- * an option to remember the login on the server.
+ * The gate. A fresh visit signs itself in with the account the site ships with
+ * and goes straight into the batches list — no form, nothing to type.
+ *
+ * If the API cannot be reached the page says so plainly and offers Retry; it
+ * never reports the account as wrong. The manual form only appears if the
+ * automatic sign-in is turned off (`CW_LOGIN_NUMBER` empty) or the visitor asks
+ * to sign in with a different account.
  */
-function LoginInner() {
+function Gate() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/";
+  const tried = useRef(false);
 
-  const [mode, setMode] = useState<"password" | "authkey">("password");
-  const [useToken, setUseToken] = useState(false);
+  const [state, setState] = useState<"working" | "blocked" | "manual">("working");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   const [number, setNumber] = useState("");
   const [password, setPassword] = useState("");
-  const [token, setToken] = useState("");
-  const [authKey, setAuthKey] = useState("");
-  const [remember, setRemember] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string; detail?: string }>();
-  const [storage, setStorage] = useState<any>();
+  const [formError, setFormError] = useState("");
 
-  const loadStorage = () =>
-    fetch("/api/cw/storage")
+  const auto = useCallback(async () => {
+    setState("working");
+    const res = await fetch("/api/cw/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ auto: true }),
+    })
       .then((r) => r.json())
-      .then(setStorage)
-      .catch(() => {});
+      .catch(() => ({ ok: false, message: "The server could not be reached." }));
+
+    if (res.ok) {
+      router.replace(next);
+      router.refresh();
+      return;
+    }
+    // An account that is not configured falls back to the form; anything else is
+    // a connection problem, which is stated as such.
+    if (res.code === "NOT_CONFIGURED") {
+      setState("manual");
+      return;
+    }
+    setMessage(res.message || "The server could not be reached.");
+    setState("blocked");
+  }, [next, router]);
 
   useEffect(() => {
-    loadStorage();
-  }, []);
+    if (tried.current) return;
+    tried.current = true;
+    auto();
+  }, [auto]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMsg(undefined);
-    try {
-      const res = await fetch("/api/cw/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          useToken
-            ? { token, remember }
-            : { number: number.trim(), password, remember },
-        ),
-      });
-      const json = await res.json();
-      if (json.ok) {
-        const where =
-          json.saved?.backend === "supabase"
-            ? "saved to your database"
-            : json.saved?.path
-              ? `saved to ${json.saved.path}`
-              : "session started";
-        setMsg({ ok: true, text: `Signed in. Login ${where}.` });
-        loadStorage();
-        router.replace(next);
-        router.refresh();
-      } else {
-        setMsg({ ok: false, text: json.message ?? "Sign-in failed.", detail: json.code });
-      }
-    } catch (e: any) {
-      setMsg({ ok: false, text: e?.message ?? "Network error.", detail: "NETWORK" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // One click re-uses the login already saved on the server.
-  const resume = async () => {
-    setBusy(true);
-    setMsg(undefined);
-    try {
-      const res = await fetch("/api/cw/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume: true, number: number.trim(), remember: true }),
-      });
-      const json = await res.json();
-      if (json.ok) {
-        router.replace(next);
-        router.refresh();
-      } else {
-        setMsg({ ok: false, text: json.message ?? "Could not restore the saved login.", detail: json.code });
-        loadStorage();
-      }
-    } catch (e: any) {
-      setMsg({ ok: false, text: e?.message ?? "Network error.", detail: "NETWORK" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setMsg(undefined);
-    try {
-      const res = await fetch("/api/cw/authkey", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ authKey }),
-      });
-      const json = await res.json();
-      setMsg(
-        json.ok
-          ? { ok: true, text: "Access key accepted." }
-          : { ok: false, text: json.message ?? "Key rejected. It must be 16 characters.", detail: "BAD_KEY" },
-      );
-    } finally {
-      setBusy(false);
+    setFormError("");
+    const res = await fetch("/api/cw/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ number, password, remember: true }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({ ok: false, message: "The server could not be reached." }));
+    setBusy(false);
+    if (res.ok) {
+      router.replace(next);
+      router.refresh();
+    } else {
+      setFormError(res.message || "Sign-in could not be completed.");
     }
   };
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
-      {/* brand strip */}
       <div className="bg-brand px-4 pb-8 pt-10 text-white">
         <div className="mx-auto flex max-w-md flex-col items-center gap-2 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand ring-4 ring-white/25">
@@ -130,193 +88,91 @@ function LoginInner() {
             </svg>
           </span>
           <h1 className="text-xl font-bold tracking-tight">cwbyifallertzia</h1>
-          <p className="text-xs text-white/80">Sign in to load your batches and lectures.</p>
+          <p className="text-xs text-white/80">Loading your batches and lectures.</p>
         </div>
       </div>
 
       <div className="mx-auto -mt-5 w-full max-w-md flex-1 px-4 pb-10">
         <div className="rounded-2xl border border-line bg-surface p-4 shadow-lg">
-          {storage?.hasStored && (
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/5 px-3 py-2">
-              <span className="text-[11px] leading-tight text-muted">
-                A saved login was found
-                {storage.user ? (
-                  <>
-                    {" for "}
-                    <strong className="text-ink">{storage.user}</strong>
-                  </>
-                ) : null}
-                .
-              </span>
-              <button
-                type="button"
-                onClick={resume}
-                disabled={busy}
-                className="shrink-0 rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-              >
-                Use it
-              </button>
+          {state === "working" && (
+            <div className="flex flex-col items-center gap-3 py-8">
+              <span className="h-6 w-6 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
+              <p className="text-xs text-muted">Signing in…</p>
             </div>
           )}
 
-          <div className="mb-3 flex rounded-full border border-line bg-canvas p-1">
-            <button
-              onClick={() => setMode("password")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold ${
-                mode === "password" ? "bg-brand text-white" : "text-muted"
-              }`}
-            >
-              <UserIcon size={14} /> Sign in
-            </button>
-            <button
-              onClick={() => setMode("authkey")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold ${
-                mode === "authkey" ? "bg-brand text-white" : "text-muted"
-              }`}
-            >
-              <KeyIcon size={14} /> Access key
-            </button>
-          </div>
-
-          {mode === "password" ? (
-            <form onSubmit={submit} className="space-y-3">
-              {!useToken ? (
-                <>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold" htmlFor="number">
-                      Number
-                    </label>
-                    <input
-                      id="number"
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="tel"
-                      value={number}
-                      onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
-                      placeholder="10-digit mobile number"
-                      className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm tracking-wide outline-none focus:border-brand"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold" htmlFor="password">
-                      Password
-                    </label>
-                    <input
-                      id="password"
-                      type="password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm outline-none focus:border-brand"
-                    />
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold" htmlFor="token">
-                    Session token
-                  </label>
-                  <textarea
-                    id="token"
-                    rows={4}
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    className="w-full rounded-lg border border-line bg-canvas p-2 font-mono text-[11px] outline-none focus:border-brand"
-                  />
-                </div>
-              )}
-
-              <label className="flex items-start gap-2 text-[11px] text-muted">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="mt-0.5 h-3.5 w-3.5 accent-[#488259]"
-                />
-                <span>
-                  Remember this login. Your details are encrypted before being saved
-                  {storage?.backend === "supabase" ? " in the database" : " on the server"}.
+          {state === "blocked" && (
+            <div className="space-y-3">
+              <p className="flex items-center gap-1.5 text-xs font-bold">
+                <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-white">
+                  Failed
                 </span>
-              </label>
+                Could not connect
+              </p>
+              <p className="text-[11px] leading-relaxed text-muted">{message}</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={auto}
+                  className="rounded-full bg-brand px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Retry
+                </button>
+                <Link
+                  href="/status"
+                  className="rounded-full border border-line px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  Connection test
+                </Link>
+                <button
+                  onClick={() => setState("manual")}
+                  className="rounded-full border border-line px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  Sign in manually
+                </button>
+              </div>
+            </div>
+          )}
 
+          {state === "manual" && (
+            <form onSubmit={submit} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" htmlFor="number">
+                  Number
+                </label>
+                <input
+                  id="number"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
+                  placeholder="10-digit mobile number"
+                  className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm tracking-wide outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" htmlFor="password">
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm outline-none focus:border-brand"
+                />
+              </div>
+              {formError && <p className="text-[11px] font-medium text-warn">{formError}</p>}
               <button
-                disabled={busy || (useToken ? !token.trim() : number.trim().length < 10 || !password)}
+                disabled={busy || number.length < 10 || !password}
                 className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {busy ? "Signing in…" : "Sign in"}
               </button>
-              <button
-                type="button"
-                onClick={() => setUseToken((v) => !v)}
-                className="w-full text-center text-[11px] font-medium text-brand"
-              >
-                {useToken ? "Use number & password" : "Use a token instead"}
-              </button>
             </form>
-          ) : (
-            <form onSubmit={saveKey} className="space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold" htmlFor="authkey">
-                  16-character access key
-                </label>
-                <input
-                  id="authkey"
-                  value={authKey}
-                  onChange={(e) => setAuthKey(e.target.value.toUpperCase())}
-                  maxLength={16}
-                  placeholder="XXXXXXXXXXXXXXXX"
-                  className="w-full rounded-lg border border-line bg-canvas p-2.5 text-center font-mono text-sm tracking-[0.3em] outline-none focus:border-brand"
-                />
-              </div>
-              <button
-                disabled={busy || authKey.trim().length !== 16}
-                className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {busy ? "Checking…" : "Save access key"}
-              </button>
-              <p className="text-[11px] text-muted">
-                Sign in with your number and password first, then add the key if some content stays locked.
-              </p>
-            </form>
-          )}
-
-          {msg && (
-            <div
-              className={`mt-3 rounded-lg px-3 py-2 text-[11px] ${
-                msg.ok
-                  ? "bg-brand/10 text-brand"
-                  : "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
-              }`}
-            >
-              <p className="flex items-start gap-1.5 font-semibold">
-                {msg.ok ? <CheckIcon size={13} className="mt-0.5 shrink-0" /> : null}
-                {msg.text}
-              </p>
-              {msg.detail && <p className="mt-0.5 font-mono text-[10px] opacity-70">code: {msg.detail}</p>}
-            </div>
           )}
         </div>
-
-        {storage && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-surface/70 px-3 py-2 text-[10px] leading-relaxed text-muted">
-            <InfoIcon size={12} className="mt-0.5 shrink-0" />
-            <span>
-              {storage.note}
-              {storage.path ? (
-                <>
-                  {" "}
-                  <code className="break-all">{storage.path}</code>
-                </>
-              ) : null}
-            </span>
-          </div>
-        )}
-
-        <p className="mt-4 text-center text-[11px] text-muted">
-          <Link href="/status" className="font-semibold text-brand underline">
-            Connection test
-          </Link>
-        </p>
       </div>
     </div>
   );
@@ -325,7 +181,7 @@ function LoginInner() {
 export default function LoginPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm text-muted">Loading…</div>}>
-      <LoginInner />
+      <Gate />
     </Suspense>
   );
 }
