@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/*
+ * Brand palette lifted straight from the APK's colors.xml:
+ *   primaryColor #488259 · primaryLightColor #b2f1c0 · background #ffffff / #171717
+ */
+@theme {
+  --color-brand: #488259;
+  --color-brand-dark: #35634a;
+  --color-brand-light: #b2f1c0;
+  --color-ink: #0e1512;
+  --color-muted: #6b7b73;
+  --color-surface: #ffffff;
+  --color-canvas: #f4f7f5;
+  --color-line: #dbe5df;
+  --color-warn: #cf6679;
+  --font-sans: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-ink: #f2f6f3;
+  --color-muted: #9db0a5;
+  --color-surface: #1b211e;
+  --color-canvas: #121614;
+  --color-line: #2b3330;
+}
+
+* {
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide scrollbars like the APK's `_removeScollBar` helper */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Skeleton shimmer used for list loading states */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-line) 25%, var(--color-surface) 37%, var(--color-line) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.3s ease infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* Focus ring, accessible on both themes */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}
