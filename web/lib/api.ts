@@ -346,17 +346,16 @@ export async function listTopics(
 }
 
 /**
- * Classes for one chapter.
+ * Classes for a subject / chapter.
  *
- * The app does not have a chapter-wide class list: it walks the topics of the
- * chapter and asks for each one,
+ * The service exposes a real class list per batch:
  *
- *   GET {apiHost}{apiRoutes}/batch-detail/{batchId}?redirectBy=mybatch&topicId={id}&chapterId=0&pToken=
- *   → data.class_list.classes
+ *   GET {apiHost}{apiRoutes}/class-list/{batchId}?subjectId=&chapterId=&pToken=
+ *   → data.classList[]  { id, lessonName, lessonExt, posterUrl, timeDuration, isPaid, … }
  *
- * then shows the classes of the selected topic. This does the same and merges
- * them in topic order, tagging each class with its topic so the player can ask
- * for the right lesson again.
+ * That is what the app's chapter screen shows. It is asked first, with the
+ * chapter filter when a topic is selected; /batch-detail is only the fallback
+ * for opening a single lesson.
  */
 export async function listLectures(
   batchId: string,
@@ -368,42 +367,39 @@ export async function listLectures(
 ): Promise<ApiResult<Lecture[]>> {
   const { config, headers } = await ctxHeaders(ctx);
 
-  const classesFor = async (tid: string) => {
-    const res = await tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
-      signedFetch(url, {
-        headers,
-        query: {
-          redirectBy: "mybatch",
-          topicId: tid,
-          chapterId: chapterId || "0",
-          ...(subjectId ? { subjectId } : {}),
-          pToken: "",
-        },
-      }),
-    );
-    const node =
-      res.json?.data?.class_list?.classes ??
-      res.json?.data?.classList ??
-      res.json?.data?.classes ??
-      [];
-    return (Array.isArray(node) ? node : []) as Record<string, unknown>[];
-  };
-
   return call(
     async () => {
-      let classes: Record<string, unknown>[] = [];
-      if (topicId) {
-        classes = await classesFor(topicId);
-      }
-      if (!classes.length) {
-        // no topic context (or that topic is empty): merge the chapter's topics
-        const topics = await listTopics(batchId, "class", ctx, paid, subjectId, chapterId);
-        for (const t of topics.data ?? []) {
-          const rows = await classesFor(String((t as any).id ?? (t as any).topicId ?? ""));
-          classes.push(...rows.map((r) => ({ ...r, topicId: (t as any).id ?? r.topicId })));
-        }
-      }
-      return { status: 200, json: { data: { classList: classes } } };
+      const byChapter = await tryContent(config, `/class-list/${batchId}`, paid, (url) =>
+        signedFetch(url, {
+          headers,
+          query: {
+            ...(subjectId ? { subjectId } : {}),
+            ...(chapterId ? { chapterId } : {}),
+            pToken: "",
+          },
+        }),
+      );
+      let rows = pickList(byChapter.json, ["classList", "class_list", "classes"]) as any[];
+
+      // no chapter filter: keep the rows of the selected topic when the rows
+      // carry their own topic, otherwise show the whole subject
+      if (rows.length) return { status: byChapter.status, json: { data: { classList: rows } } };
+
+      // last resort — the single-lesson call with the topic in the query
+      const detail = await tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
+        signedFetch(url, {
+          headers,
+          query: {
+            redirectBy: "mybatch",
+            topicId,
+            chapterId: chapterId || "0",
+            ...(subjectId ? { subjectId } : {}),
+            pToken: "",
+          },
+        }),
+      );
+      rows = pickList(detail.json, ["class_list", "classList", "classes"]) as any[];
+      return { status: detail.status, json: { data: { classList: rows } } };
     },
     (json) => (json?.data?.classList ?? []) as Lecture[],
     () => lecturesFor(batchId, topicId),
@@ -421,19 +417,34 @@ export async function listNotes(
   subjectId = "",
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
+  const fetchNotes = (tid: string) =>
+    tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
+      signedFetch(url, {
+        headers,
+        query: {
+          ...(tid ? { topicId: tid } : {}),
+          ...(chapterId ? { chapterId } : {}),
+          ...(subjectId ? { subjectId } : {}),
+          type: kind === "dpp" ? "dpp" : "png",
+        },
+      }),
+    );
+
   return call(
-    () =>
-      tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
-        signedFetch(url, {
-          headers,
-          query: {
-            topicId,
-            ...(chapterId ? { chapterId } : {}),
-            ...(subjectId ? { subjectId } : {}),
-            type: kind === "dpp" ? "dpp" : "png",
-          },
-        }),
-      ),
+    async () => {
+      // a topic in hand: one call
+      if (topicId) return fetchNotes(topicId);
+
+      // no topic (subject or chapter level): the service answers 400, so walk
+      // the chapter's topics and merge what each one returns
+      const topics = await listTopics(batchId, kind, ctx, paid, subjectId, chapterId);
+      const merged: Record<string, unknown>[] = [];
+      for (const t of topics.data ?? []) {
+        const res = await fetchNotes(String((t as any).id ?? ""));
+        merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notes", "documents"]) as any[]));
+      }
+      return { status: 200, json: { data: { notesList: merged } } };
+    },
     // the service returns notesList / dppPdfList; older builds used notesDetails
     (json) =>
       pickList(json, [
@@ -472,29 +483,28 @@ export async function resolvePlayback(
 
   return call(
     async () => {
-      // step 1 — class detail. The app derives it from the topic row: with a
-      // chapterId it asks /batch-detail/{batchId}?redirectBy=mybatch&topicId=…,
-      // otherwise ?videoId=…. tryContent walks the plain path first, then the
-      // cw- variant, then the versioned class-detail route.
+      // step 1 — the class detail. From the class-list row the app knows the
+      // lesson id and its format; /batch-detail is the call that hands back the
+      // playable lessonUrl (a class-list row often ships lessonUrl = "").
       const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
       const detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
         signedFetch(url, {
           headers,
-          query: hasChapter
-            ? {
-                redirectBy: "mybatch",
-                topicId: String((lecture as any).topicId ?? ""),
-                chapterId: String((lecture as any).chapterId),
-                pToken: "",
-              }
-            : { redirectBy: "mybatch", videoId, chapterId: "0", pToken: "" },
+          query: {
+            redirectBy: "mybatch",
+            ...(hasChapter
+              ? { topicId: String((lecture as any).topicId ?? ""), chapterId: String((lecture as any).chapterId) }
+              : { videoId, chapterId: "0" }),
+            ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
+            pToken: "",
+          },
         }),
       );
 
       const detailNode =
         pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
       const lessonExt: string = detailNode.lessonExt ?? String(lecture.lessonExt ?? "vdocrypt");
-      const lessonUrl: string = detailNode.lessonUrl ?? "";
+      const lessonUrl: string = String(detailNode.lessonUrl ?? (lecture as any).lessonUrl ?? "");
 
       // YouTube-hosted lesson
       if (lessonExt === "youtube") {
