@@ -368,7 +368,7 @@ export function normaliseNumber(input: string) {
  * Number + password sign-in — the same call the mobile app makes, with the same
  * field names and the same signed headers.
  *
- *   POST {apiHost}/api/{apiVersion}/login-other
+ *   POST {apiHost}{apiRoutes}/login-other
  *   { email, number, userid, password, webLogin: true,
  *     deviceIMEI, deviceType, deviceModel, deviceVersion, deviceToken }
  *
@@ -410,7 +410,10 @@ export async function loginWithPassword(
   };
 
   try {
-    const res = await signedFetch(`${config.apiHost}/api/${config.apiVersion}/login-other`, {
+    // The app builds this URL as apiHost + apiRoutes + "/login-other" — no
+    // `/api/{version}` segment (that prefix belongs to content routes only).
+    const url = `${config.apiHost}${config.apiRoutes}/login-other`;
+    const res = await signedFetch(url, {
       method: "POST",
       headers,
       body,
