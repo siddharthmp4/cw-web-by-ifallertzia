@@ -12,7 +12,7 @@ import {
   topicsFor,
   DEMO_STREAMS,
 } from "./demo-data";
-import { buildHeaders, signedFetch, BRIGHTCOVE_ACCOUNT } from "./api-client";
+import { buildHeaders, signedFetch, cleanToken, BRIGHTCOVE_ACCOUNT } from "./api-client";
 import type {
   ApiResult,
   Batch,
@@ -321,12 +321,21 @@ export async function listTopics(
   kind: "class" | "notes" | "dpp",
   ctx: CallContext = {},
   paid = false,
+  subjectId = "",
+  chapterId = "",
 ): Promise<ApiResult<Topic[]>> {
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
       tryContent(config, `/batch-topic/${batchId}`, paid, (url) =>
-        signedFetch(url, { headers, query: { type: kind } }),
+        signedFetch(url, {
+          headers,
+          query: {
+            type: kind,
+            ...(subjectId ? { subjectId } : {}),
+            ...(chapterId ? { chapterId } : {}),
+          },
+        }),
       ),
     (json) =>
       pickList(json, ["batch_topic", "batchTopic", "topics", "topicList", "topic_list"]).map(
@@ -355,6 +364,7 @@ export async function listLectures(
   ctx: CallContext = {},
   paid = false,
   subjectId = "",
+  chapterId = "",
 ): Promise<ApiResult<Lecture[]>> {
   const { config, headers } = await ctxHeaders(ctx);
 
@@ -362,7 +372,13 @@ export async function listLectures(
     const res = await tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
       signedFetch(url, {
         headers,
-        query: { redirectBy: "mybatch", topicId: tid, chapterId: "0", pToken: "" },
+        query: {
+          redirectBy: "mybatch",
+          topicId: tid,
+          chapterId: chapterId || "0",
+          ...(subjectId ? { subjectId } : {}),
+          pToken: "",
+        },
       }),
     );
     const node =
@@ -381,7 +397,7 @@ export async function listLectures(
       }
       if (!classes.length) {
         // no topic context (or that topic is empty): merge the chapter's topics
-        const topics = await listTopics(batchId, "class", ctx, paid);
+        const topics = await listTopics(batchId, "class", ctx, paid, subjectId, chapterId);
         for (const t of topics.data ?? []) {
           const rows = await classesFor(String((t as any).id ?? (t as any).topicId ?? ""));
           classes.push(...rows.map((r) => ({ ...r, topicId: (t as any).id ?? r.topicId })));
@@ -402,6 +418,7 @@ export async function listNotes(
   paid = false,
   chapterId = "",
   kind: "notes" | "dpp" = "notes",
+  subjectId = "",
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
   return call(
@@ -409,7 +426,12 @@ export async function listNotes(
       tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
         signedFetch(url, {
           headers,
-          query: { topicId, chapterId, type: kind === "dpp" ? "dpp" : "png" },
+          query: {
+            topicId,
+            ...(chapterId ? { chapterId } : {}),
+            ...(subjectId ? { subjectId } : {}),
+            type: kind === "dpp" ? "dpp" : "png",
+          },
         }),
       ),
     // the service returns notesList / dppPdfList; older builds used notesDetails
@@ -616,7 +638,8 @@ export async function loginWithPassword(
     const res = await signedFetch(url, { method: "POST", headers, body: payload });
     const json = res.json;
     const data = json?.data;
-    const token = data?.token ?? json?.token ?? "";
+    // the service may hand back "<token><tag>"; requests need the bare token
+    const token = cleanToken(data?.token ?? json?.token ?? "");
     const user = data?.number ?? data?.email ?? data?.userid ?? account;
     if (token) {
       return { ok: true, status: res.status, data: { token, user }, upstream: "live" };

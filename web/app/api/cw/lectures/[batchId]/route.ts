@@ -12,6 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ batchId:
       await sessionCtx(),
       sp.get("paid") === "1",
       sp.get("subjectId") ?? "",
+      sp.get("chapterId") ?? sp.get("topicId") ?? "",
     ),
   );
 }

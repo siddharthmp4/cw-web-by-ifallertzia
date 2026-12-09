@@ -32,11 +32,15 @@ function TopicInner() {
   const lectures = useApi<Lecture[]>(
     isNotes
       ? null
-      : `/api/cw/lectures/${batchId}?topicId=${topicId}&subjectId=${encodeURIComponent(subjectId)}`,
+      : `/api/cw/lectures/${batchId}?topicId=${topicId}&subjectId=${encodeURIComponent(
+          subjectId,
+        )}&chapterId=${chapterId}`,
   );
   const notes = useApi<NoteDoc[]>(
     isNotes
-      ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}&kind=${kind}`
+      ? `/api/cw/notes/${batchId}?topicId=${topicId}&chapterId=${chapterId}&subjectId=${encodeURIComponent(
+          subjectId,
+        )}&kind=${kind}`
       : null,
   );
   const [watchedIds, setWatchedIds] = useState<string[]>([]);
