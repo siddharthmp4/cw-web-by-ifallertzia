@@ -17,6 +17,7 @@ import { addDownload, addHistory, getHistory, subscribe } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
 import { Failure } from "@/components/Failure";
+import { WhyEmpty } from "@/components/WhyEmpty";
 import type { Lecture, NoteDoc } from "@/lib/types";
 import { useEffect } from "react";
 
@@ -93,7 +94,10 @@ function TopicInner() {
                 onRetry={lectures.reload}
               />
             ) : (lectures.data ?? []).length === 0 ? (
-              <EmptyState icon={<PlayIcon size={28} />} title="No classes in this chapter" />
+              <>
+                <EmptyState icon={<PlayIcon size={28} />} title="No classes in this chapter" />
+                <WhyEmpty batchId={batchId} subjectId={subjectId} chapterId={chapterId} topicId={topicId} />
+              </>
             ) : (
               <ul className="space-y-2">
                 {(lectures.data ?? []).map((lec, idx) => {
@@ -182,7 +186,10 @@ function TopicInner() {
                 ))}
               </ul>
             ) : (notes.data ?? []).length === 0 ? (
-              <EmptyState icon={<PdfIcon size={30} />} title="No notes uploaded" />
+              <>
+                <EmptyState icon={<PdfIcon size={30} />} title="No notes uploaded" />
+                <WhyEmpty batchId={batchId} subjectId={subjectId} chapterId={chapterId} topicId={topicId} />
+              </>
             ) : (
               <ul className="space-y-2">
                 {(notes.data ?? []).map((doc) => (

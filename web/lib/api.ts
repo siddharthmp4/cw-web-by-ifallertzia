@@ -169,13 +169,15 @@ async function tryContent<T>(
   const order = paidHint ? [paid, plain, cw] : [plain, cw, paid];
 
   let last: { status: number; json: any; text: string } = { status: 0, json: null, text: "" };
+  let lastUrl = "";
   for (const url of order) {
     const res = await send(url);
     last = res;
+    lastUrl = url;
     const ok = res.status >= 200 && res.status < 400 && res.json && res.json?.success !== false;
     if (ok) return res;
   }
-  return last;
+  return { ...last, tried: order, lastUrl } as typeof last & { tried: string[]; lastUrl: string };
 }
 
 /** Run an API call. `demo` is only used when demo mode is switched on. */
@@ -188,21 +190,26 @@ async function call<T>(
     return { ok: true, status: 200, data: demo(), message: "demo mode (CW_DEMO=1)", upstream: "demo" };
   }
   try {
-    const { status, json } = await fn();
+    const res = await fn();
+    const { status, json } = res;
+    const tried: string[] = (res as any).tried ?? [];
     if (json && status >= 200 && status < 400) {
       return { ok: true, status, data: shape(json), upstream: "live" };
     }
+    const said =
+      json?.message ?? json?.responseMessage ?? json?.error ?? (status ? `HTTP ${status}` : "no answer from the service");
     return {
       ok: false,
       status,
       data: emptyOf(demo),
-      message:
-        json?.message ?? json?.responseMessage ?? json?.error ?? `upstream returned ${status}`,
+      message: said,
       upstream: "live",
+      code: status === 401 ? "NOT_AUTHORISED" : status === 0 ? "NETWORK" : `HTTP_${status}`,
       raw: {
         responseCode: json?.responseCode != null ? String(json.responseCode) : undefined,
         message: json?.responseMessage ?? json?.message,
       },
+      body: tried.length ? `asked: ${tried.join(" , ")}` : undefined,
     } as ApiResult<T>;
   } catch (e: any) {
     return {
@@ -614,13 +621,19 @@ export async function resolvePlayback(
         );
       }
       const ext = d.ext ?? (url.includes(".m3u8") ? "hls" : "dash");
+      const youtube = ext === "youtube";
       return {
-        kind: ext === "youtube" ? "youtube" : ext === "hls" ? "hls" : "dash",
+        kind: youtube ? "youtube" : ext === "hls" ? "hls" : "dash",
         url,
-        clearKeys: d.clearkeys || undefined,
-        licenseUrl: d.clearkeys ? undefined : url || undefined,
-        mimeType: ext === "hls" ? "application/x-mpegURL" : "application/dash+xml",
-        downloadUrl: url || undefined,
+        // an embed frame is not a stream and not a file — nothing to key or fetch
+        clearKeys: youtube ? undefined : d.clearkeys || undefined,
+        licenseUrl: youtube ? undefined : d.clearkeys ? undefined : url || undefined,
+        mimeType: youtube
+          ? "text/html"
+          : ext === "hls"
+            ? "application/x-mpegURL"
+            : "application/dash+xml",
+        downloadUrl: youtube ? undefined : url || undefined,
         title,
         poster,
       } satisfies PlaybackSource;

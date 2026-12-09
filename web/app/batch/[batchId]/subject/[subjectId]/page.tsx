@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { ChevronRight, GridIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
+import { WhyEmpty } from "@/components/WhyEmpty";
 import { encodeLecture } from "@/lib/enc";
 import type { Chapter, Lecture } from "@/lib/types";
 
@@ -43,11 +44,14 @@ export default function SubjectPage() {
               ))}
             </ul>
           ) : (classes.data ?? []).length === 0 ? (
-            <EmptyState
-              icon={<GridIcon size={32} />}
-              title="No content here yet"
-              hint="This subject has no chapters or classes published."
-            />
+            <>
+              <EmptyState
+                icon={<GridIcon size={32} />}
+                title="No content here yet"
+                hint="This subject has no chapters or classes published."
+              />
+              <WhyEmpty batchId={batchId} subjectId={subjectId} />
+            </>
           ) : (
             <ul className="space-y-2">
               {(classes.data ?? []).map((lec) => (

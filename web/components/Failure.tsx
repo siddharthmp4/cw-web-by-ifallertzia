@@ -43,6 +43,16 @@ export function Failure<T>({
             </span>
           </p>
           <p className="mt-1 text-[11px] leading-relaxed">{d.reason}</p>
+          {result?.message && (
+            <p className="mt-1 break-words font-mono text-[10px] leading-relaxed opacity-90">
+              service said: {result.message}
+            </p>
+          )}
+          {result?.body && (
+            <p className="mt-0.5 break-all font-mono text-[10px] leading-relaxed opacity-70">
+              {result.body}
+            </p>
+          )}
           {!compact && d.fixes.length > 0 && (
             <>
               <p className="mt-2 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide opacity-80">
