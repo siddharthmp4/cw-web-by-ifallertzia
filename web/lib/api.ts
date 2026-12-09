@@ -35,6 +35,81 @@ export interface CallContext {
   user?: string;
 }
 
+/**
+ * Find a list in an API answer without depending on its exact nesting.
+ *
+ * The service wraps payloads differently per route and has changed the shape
+ * more than once, so: look for any of the known key names anywhere in the tree,
+ * and if none is present fall back to the first array of objects that is not a
+ * scalar list. This keeps a screen populated even when a key is renamed.
+ */
+export function pickList(json: any, keys: string[]): Record<string, unknown>[] {
+  const seen = new Set<any>();
+  const wanted = keys.map((k) => k.toLowerCase());
+
+  const byKey = (node: any, depth = 0): Record<string, unknown>[] | null => {
+    if (!node || typeof node !== "object" || depth > 6 || seen.has(node)) return null;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = byKey(item, depth + 1);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (wanted.includes(k.toLowerCase()) && Array.isArray(v)) {
+        return v.filter((x) => x && typeof x === "object") as Record<string, unknown>[];
+      }
+    }
+    for (const v of Object.values(node)) {
+      const hit = byKey(v, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const hit = byKey(json);
+  if (hit) return hit;
+
+  // last resort: the first array of objects anywhere
+  const first = (node: any, depth = 0): Record<string, unknown>[] | null => {
+    if (!node || typeof node !== "object" || depth > 6) return null;
+    if (Array.isArray(node)) {
+      const objs = node.filter((x) => x && typeof x === "object" && !Array.isArray(x));
+      if (objs.length) return objs as Record<string, unknown>[];
+      return null;
+    }
+    for (const v of Object.values(node)) {
+      const r = first(v, depth + 1);
+      if (r) return r;
+    }
+    return null;
+  };
+  return first(json) ?? [];
+}
+
+/** Find a nested object by key name, wherever it sits. */
+export function pickObject(json: any, keys: string[], depth = 0): Record<string, any> | null {
+  if (!json || typeof json !== "object" || depth > 6) return null;
+  if (Array.isArray(json)) {
+    for (const item of json) {
+      const r = pickObject(item, keys, depth + 1);
+      if (r) return r;
+    }
+    return null;
+  }
+  for (const k of keys) {
+    const v = (json as any)[k];
+    if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, any>;
+  }
+  for (const v of Object.values(json)) {
+    const r = pickObject(v, keys, depth + 1);
+    if (r) return r;
+  }
+  return null;
+}
+
 const ctxHeaders = async (ctx: CallContext) => {
   const { config } = await resolveConfig();
   return {
@@ -217,7 +292,7 @@ export async function listSubjects(
       tryContent(config, `/batch-subject/${batchId}`, paid, (url) =>
         signedFetch(url, { headers, query: { type: "class", tab: "class" } }),
       ),
-    (json) => (json?.data?.subjectList ?? []) as Subject[],
+    (json) => pickList(json, ["subjectList", "subjects", "subject_list"]) as unknown as Subject[],
     () => subjectsFor(batch),
   );
 }
@@ -235,7 +310,7 @@ export async function listChapters(
       tryContent(config, `/batch-chapter/${batchId}`, paid, (url) =>
         signedFetch(url, { headers, query: { type: "class", subjectId } }),
       ),
-    (json) => (json?.data?.chapterList ?? []) as Chapter[],
+    (json) => pickList(json, ["chapterList", "chapters", "chapter_list"]) as unknown as Chapter[],
     () => chaptersFor(batchId, subjectId),
   );
 }
@@ -254,9 +329,9 @@ export async function listTopics(
         signedFetch(url, { headers, query: { type: kind } }),
       ),
     (json) =>
-      ((json?.data?.batch_topic ?? json?.data?.topics ?? []) as Record<string, unknown>[]).map(
-        (t) => ({ ...t, id: (t as any).id ?? (t as any).topicId ?? (t as any)._id ?? "" }),
-      ) as Topic[],
+      pickList(json, ["batch_topic", "batchTopic", "topics", "topicList", "topic_list"]).map(
+        (t) => ({ ...t, id: String((t as any).id ?? (t as any).topicId ?? (t as any)._id ?? "") }),
+      ) as unknown as Topic[],
     () => topicsFor(kind, batchId),
   );
 }
@@ -339,10 +414,14 @@ export async function listNotes(
       ),
     // the service returns notesList / dppPdfList; older builds used notesDetails
     (json) =>
-      (json?.data?.notesList ??
-        json?.data?.dppPdfList ??
-        json?.data?.notesDetails ??
-        []) as NoteDoc[],
+      pickList(json, [
+        "notesList",
+        "dppPdfList",
+        "notesDetails",
+        "notes",
+        "documents",
+        "pdfList",
+      ]) as unknown as NoteDoc[],
     () => notesFor(batchId, topicId),
   );
 }
@@ -391,7 +470,7 @@ export async function resolvePlayback(
       );
 
       const detailNode =
-        detail.json?.data?.class_detail ?? detail.json?.data?.classDetail ?? {};
+        pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
       const lessonExt: string = detailNode.lessonExt ?? String(lecture.lessonExt ?? "vdocrypt");
       const lessonUrl: string = detailNode.lessonUrl ?? "";
 
