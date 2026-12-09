@@ -73,6 +73,9 @@ export interface ApiResult<T> {
   data: T;
   message?: string;
   upstream: "live" | "demo";
+  /** raw upstream answer (responseCode / message / body) when a call was rejected */
+  raw?: { responseCode?: string; message?: string };
+  body?: string;
 }
 
 export interface Paged<T> {

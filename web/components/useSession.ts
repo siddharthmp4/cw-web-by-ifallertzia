@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type SessionState = "checking" | "active" | "unavailable";
+export type SessionState = "checking" | "active" | "unavailable" | "blocked";
 
 /**
  * Makes sure the visitor has a session before any content is requested.
@@ -12,8 +12,9 @@ export type SessionState = "checking" | "active" | "unavailable";
  * calls that follow will work; `unavailable` means the API could not be reached,
  * which the caller shows as a connection failure.
  */
-export function useSession(): { state: SessionState; retry: () => void } {
+export function useSession(): { state: SessionState; message?: string; retry: () => void } {
   const [state, setState] = useState<SessionState>("checking");
+  const [message, setMessage] = useState<string>();
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -36,12 +37,18 @@ export function useSession(): { state: SessionState; retry: () => void } {
         .then((r) => r.json())
         .catch(() => null);
       if (cancelled) return;
-      setState(res?.ok ? "active" : "unavailable");
+      if (res?.ok) {
+        setState("active");
+        return;
+      }
+      // A rejection needs the visitor's own account; a dead connection does not.
+      setMessage(res?.message);
+      setState(res?.code === "SIGN_IN_UNAVAILABLE" ? "blocked" : "unavailable");
     })();
     return () => {
       cancelled = true;
     };
   }, [tick]);
 
-  return { state, retry: () => setTick((t) => t + 1) };
+  return { state, message, retry: () => setTick((t) => t + 1) };
 }

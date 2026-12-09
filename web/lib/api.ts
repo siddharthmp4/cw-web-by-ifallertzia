@@ -26,6 +26,8 @@ import type {
 } from "./types";
 
 export interface CallContext {
+  /** raw upstream fields, filled in when the API answers with a rejection */
+  raw?: { responseCode?: string; message?: string };
   clientId?: string;
   token?: string;
   authKey?: string;
@@ -76,9 +78,14 @@ async function call<T>(
       ok: false,
       status,
       data: emptyOf(demo),
-      message: json?.message ?? json?.responseMessage ?? `upstream returned ${status}`,
+      message:
+        json?.message ?? json?.responseMessage ?? json?.error ?? `upstream returned ${status}`,
       upstream: "live",
-    };
+      raw: {
+        responseCode: json?.responseCode != null ? String(json.responseCode) : undefined,
+        message: json?.responseMessage ?? json?.message,
+      },
+    } as ApiResult<T>;
   } catch (e: any) {
     return {
       ok: false,
@@ -422,9 +429,15 @@ export async function loginWithPassword(
       message:
         json?.responseMessage ||
         json?.message ||
-        `Sign-in was rejected (${res.status}). Check the number and password.`,
+        json?.error ||
+        `Sign-in was rejected (${res.status}).`,
       upstream: "live",
-    };
+      raw: {
+        responseCode: json?.responseCode != null ? String(json.responseCode) : undefined,
+        message: json?.responseMessage ?? json?.message,
+      },
+      body: res.text?.slice(0, 400),
+    } as any;
   } catch (e: any) {
     return {
       ok: false,

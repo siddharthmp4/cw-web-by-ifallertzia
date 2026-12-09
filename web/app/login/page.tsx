@@ -22,6 +22,7 @@ function Gate() {
 
   const [state, setState] = useState<"working" | "blocked" | "manual">("working");
   const [message, setMessage] = useState("");
+  const [reason, setReason] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [number, setNumber] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +50,13 @@ function Gate() {
       return;
     }
     setMessage(res.message || "The server could not be reached.");
+    // The automatic sign-in is a convenience, not a gate: if the API rejects it,
+    // offer the manual form rather than stopping the visitor here.
+    if (res.code === "SIGN_IN_UNAVAILABLE") {
+      setReason(res.message || "");
+      setState("manual");
+      return;
+    }
     setState("blocked");
   }, [next, router]);
 
@@ -163,6 +171,9 @@ function Gate() {
                   className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm outline-none focus:border-brand"
                 />
               </div>
+              {reason && !formError && (
+                <p className="text-[11px] leading-relaxed text-muted">{reason}</p>
+              )}
               {formError && <p className="text-[11px] font-medium text-warn">{formError}</p>}
               <button
                 disabled={busy || number.length < 10 || !password}
