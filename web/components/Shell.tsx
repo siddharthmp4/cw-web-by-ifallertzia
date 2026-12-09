@@ -131,7 +131,7 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
                 <Logo />
                 <div>
                   <p className="text-sm font-bold leading-tight">SixEightFive</p>
-                  <p className="text-[11px] text-white/75">made by ifallertzia</p>
+                  <p className="text-[11px] text-white/75">made with ♥️ by Rishi</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-full p-1 hover:bg-white/15">
@@ -234,7 +234,7 @@ export function BottomNav() {
 export function Footer() {
   return (
     <footer className="mx-auto mt-10 max-w-6xl px-3 pb-24 pt-6 text-center text-[11px] text-muted md:pb-10">
-      <p>SixEightFive · made by ifallertzia</p>
+      <p>SixEightFive · made with ♥️ by Rishi</p>
     </footer>
   );
 }

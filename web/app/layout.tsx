@@ -7,9 +7,9 @@ export const metadata: Metadata = {
   description: "Search batches, browse subjects and chapters, play lectures and download notes.",
   applicationName: "SixEightFive",
   icons: { icon: "/logo.svg" },
-  authors: [{ name: "ifallertzia" }],
-  creator: "ifallertzia",
-  publisher: "ifallertzia",
+  authors: [{ name: "Rishi" }],
+  creator: "Rishi",
+  publisher: "Rishi",
 };
 
 export const viewport: Viewport = {

@@ -274,10 +274,6 @@ export function VideoPlayer({ source, startAt = 0, onProgress }: PlayerProps) {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 px-6 text-center text-white">
             <p className="text-sm font-semibold">Playback problem</p>
             <p className="max-w-md text-[11px] text-white/70">{error}</p>
-            <p className="max-w-md text-[10px] text-white/50">
-              DRM content needs a browser with EME support (Chrome/Edge/Firefox) and an authorised
-              auth key.
-            </p>
           </div>
         )}
 

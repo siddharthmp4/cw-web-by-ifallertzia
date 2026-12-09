@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Header, PageContainer } from "@/components/Shell";
 import { VideoPlayer } from "@/components/Player";
-import { ChevronRight, DownloadIcon, InfoIcon, PlayIcon, PdfIcon } from "@/components/icons";
+import { ChevronRight, DownloadIcon, PlayIcon, PdfIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
 import { decodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
@@ -135,11 +135,6 @@ function WatchInner() {
               <DownloadIcon size={14} /> Download this lecture
             </button>
           )}
-          <p className="mt-2 flex items-start gap-1 text-[10px] leading-relaxed text-muted">
-            <InfoIcon size={12} className="mt-0.5 shrink-0" />
-            DRM-protected lectures stream through ClearKey/Widevine. Downloads of DRM content are
-            only offered when the upstream provides a plain URL (same rule the app applies).
-          </p>
         </div>
 
         {notesTopic && (notes.data ?? []).length > 0 && (
