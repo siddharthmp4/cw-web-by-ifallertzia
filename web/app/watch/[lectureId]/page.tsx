@@ -86,11 +86,15 @@ function WatchInner() {
                 {lecture.startDateTime != null && <span>· {String(lecture.startDateTime)}</span>}
               </p>
             </div>
-            {playback.upstream === "demo" && (
+            {playback.upstream === "demo" ? (
               <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
                 DEMO STREAM
               </span>
-            )}
+            ) : playback.error ? (
+              <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+                {playback.error.slice(0, 28)}
+              </span>
+            ) : null}
           </div>
 
           {playback.data && playback.data.downloadUrl && (

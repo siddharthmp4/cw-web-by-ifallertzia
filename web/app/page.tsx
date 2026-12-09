@@ -202,9 +202,16 @@ export default function HomePage() {
             </button>
           ))}
           <div className="ml-auto flex items-center text-[10px] text-muted">
-            {batches.upstream === "demo" ? "demo data" : "live"}
+            {batches.upstream ?? ""}
           </div>
         </div>
+
+        {batches.error && !batches.loading && (
+          <div className="mb-3 rounded-xl border border-warn/40 bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+            Could not load batches: {batches.error}.{" "}
+            <a href="/status" className="font-semibold underline">Run the connection test</a>
+          </div>
+        )}
 
         {tab !== "free" && (
           <div className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">

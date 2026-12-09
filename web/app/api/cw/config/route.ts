@@ -1,12 +1,13 @@
-import { resolveConfig, liveEnabled } from "@/lib/config";
+import { resolveConfig, demoEnabled } from "@/lib/config";
 import { json } from "@/lib/server-ctx";
 
 export async function GET() {
-  const { config, live } = await resolveConfig();
+  const { config, live, trace } = await resolveConfig();
   return json({
-    ok: true,
-    upstream: live ? "live" : "demo",
-    liveEnabled: liveEnabled(),
+    ok: live,
+    upstream: live ? "live" : "offline",
+    demoMode: demoEnabled(),
+    trace,
     config: {
       apiHost: config.apiHost,
       apiRoutes: config.apiRoutes,

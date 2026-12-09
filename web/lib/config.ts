@@ -1,12 +1,16 @@
 /**
- * Runtime configuration resolution — port of MainActivity.m445() +
- * C0161/C0156 (splash config handlers).
+ * Runtime configuration — port of MainActivity.m445() + C0161/C0156.
  *
- *   app.json  ->  { data: { api: homeApi } }
- *   {homeApi}/madxabhi/{START_API}/details  ->  { data: { cwData, imageSlider, ... } }
+ *   GET https://abhiguru143.github.io/asmultiverse/app.json
+ *        -> { success, data: { api: "<homeApi>" } }
+ *   GET {homeApi}/madxabhi/{START_API}/details
+ *        -> { success, data: { cwData: {...}, imageSlider: {...} } }
  *
- * All values from the second hop pass through the APK's alphabet substitution
- * (qgrapx.C0342.m2528) before use.
+ * `cwData` holds apiHost / apiRoutes / apiVersion / cwkey, each passed through the
+ * APK's alphabet substitution (qgrapx.C0342.m2528).
+ *
+ * There is NO silent demo fallback here: if a hop fails we record it so the UI
+ * and /api/cw/status can show the operator exactly what broke.
  */
 import { CONFIG_URL, START_API, DEFAULT_SECRET } from "./upstream";
 
@@ -22,7 +26,6 @@ export interface CwConfig {
   secret: string;
   webLogin: boolean;
   status: boolean;
-  /** feature flags the app shows in HomeActivity */
   announcement?: {
     visible: boolean;
     title: string;
@@ -32,10 +35,18 @@ export interface CwConfig {
   };
 }
 
+export interface ConfigTrace {
+  step: string;
+  url: string;
+  ok: boolean;
+  status?: number;
+  message?: string;
+}
+
 const SUB_FROM = "fghIJKlmnoptuvwxyzUVWXYZDEijkOPQRSqrsTabcABCdeFGHLMN";
 const SUB_TO = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** qgrapx.C0342.m2528 — alphabet substitution used on config strings */
+/** qgrapx.C0342.m2528 — alphabet substitution applied to config strings */
 export function decodeAlphabet(value: unknown): string {
   if (typeof value !== "string" || !value) return "";
   let out = "";
@@ -46,52 +57,81 @@ export function decodeAlphabet(value: unknown): string {
   return out;
 }
 
-export const FALLBACK_CONFIG: CwConfig = {
-  apiHost: "https://api.asmultiverse.org",
-  apiRoutes: "/madxabhi",
+/** Values baked in from the APK, used when the remote config can't be read. */
+export const APK_DEFAULTS: CwConfig = {
+  apiHost: process.env.CW_API_HOST || "https://api.asmultiverse.org",
+  apiRoutes: process.env.CW_API_ROUTES || "/madxabhi",
   apiVersion: "v1",
-  homeApi: "https://api.asmultiverse.org",
+  homeApi: process.env.CW_API_HOST || "https://api.asmultiverse.org",
   genRoutes: "/madxabhi/gen",
   downloadApi: "https://api.asmultiverse.org",
-  cwkey: "cw-android",
+  cwkey: "",
   appVer: "21.06",
   secret: DEFAULT_SECRET,
   webLogin: false,
   status: true,
 };
 
-let cache: { at: number; config: CwConfig; live: boolean } | null = null;
-const TTL = 10 * 60 * 1000;
+let cache: { at: number; config: CwConfig; live: boolean; trace: ConfigTrace[] } | null = null;
+const TTL = 5 * 60 * 1000;
 
-async function getJson(url: string) {
+async function getJson(url: string, trace: ConfigTrace[], step: string) {
   const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), 6000);
+  const t = setTimeout(() => ac.abort(), 8000);
   try {
-    const res = await fetch(url, { signal: ac.signal, cache: "no-store" });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
+    const res = await fetch(url, {
+      signal: ac.signal,
+      cache: "no-store",
+      headers: { Accept: "application/json", "User-Agent": "okhttp/4.9.2" },
+    });
+    const text = await res.text();
+    let json: any = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* non-JSON */
+    }
+    trace.push({
+      step,
+      url,
+      ok: res.ok && !!json,
+      status: res.status,
+      message: json ? undefined : text.slice(0, 160),
+    });
+    return json;
+  } catch (e: any) {
+    trace.push({ step, url, ok: false, message: e?.message ?? "network error" });
     return null;
   } finally {
     clearTimeout(t);
   }
 }
 
-export async function resolveConfig(): Promise<{ config: CwConfig; live: boolean }> {
-  if (cache && Date.now() - cache.at < TTL) {
-    return { config: cache.config, live: cache.live };
+export async function resolveConfig(force = false): Promise<{
+  config: CwConfig;
+  live: boolean;
+  trace: ConfigTrace[];
+}> {
+  if (!force && cache && Date.now() - cache.at < TTL) {
+    return { config: cache.config, live: cache.live, trace: cache.trace };
   }
-  const merged: CwConfig = { ...FALLBACK_CONFIG };
+
+  const trace: ConfigTrace[] = [];
+  const merged: CwConfig = { ...APK_DEFAULTS };
   let live = false;
 
-  const appJson = await getJson(CONFIG_URL);
+  const appJson = await getJson(CONFIG_URL, trace, "app.json");
   const homeApi = appJson?.data?.api;
   if (typeof homeApi === "string" && homeApi.startsWith("http")) {
     merged.homeApi = homeApi;
     live = true;
   }
 
-  const details = await getJson(`${merged.homeApi}/madxabhi/${START_API}/details`);
+  const details = await getJson(
+    `${merged.homeApi}/madxabhi/${START_API}/details`,
+    trace,
+    "details",
+  );
   if (details?.data && typeof details.data === "object") {
     const src = details.data as Record<string, unknown>;
     const cw = (src.cwData ?? {}) as Record<string, unknown>;
@@ -99,7 +139,7 @@ export async function resolveConfig(): Promise<{ config: CwConfig; live: boolean
       const v = cw[k] ?? src[k];
       return typeof v === "string" ? decodeAlphabet(v) : "";
     };
-    const strings: Array<keyof CwConfig> = [
+    const keys: Array<keyof CwConfig> = [
       "apiHost",
       "apiRoutes",
       "apiVersion",
@@ -108,13 +148,14 @@ export async function resolveConfig(): Promise<{ config: CwConfig; live: boolean
       "cwkey",
       "appVer",
     ];
-    for (const key of strings) {
+    for (const key of keys) {
       const v = pick(key);
       if (v) (merged as any)[key] = v;
     }
     if (pick("secret")) merged.secret = pick("secret");
     merged.status = pick("status") === "true" || merged.status;
     merged.webLogin = pick("webLogin") === "true";
+
     const slider = (src.imageSlider ?? src) as Record<string, unknown>;
     const annTitle = decodeAlphabet(slider.announcementTitle);
     if (annTitle) {
@@ -129,11 +170,22 @@ export async function resolveConfig(): Promise<{ config: CwConfig; live: boolean
     live = true;
   }
 
-  cache = { at: Date.now(), config: merged, live };
-  return { config: merged, live };
+  // Env overrides win over remote config (useful for self-hosting / debugging).
+  if (process.env.CW_API_HOST) {
+    merged.apiHost = process.env.CW_API_HOST;
+    merged.homeApi = process.env.CW_API_HOST;
+  }
+  if (process.env.CW_API_ROUTES) merged.apiRoutes = process.env.CW_API_ROUTES;
+  if (process.env.CW_API_VERSION) merged.apiVersion = process.env.CW_API_VERSION;
+
+  cache = { at: Date.now(), config: merged, live, trace };
+  return { config: merged, live, trace };
 }
 
-/** Should we call the real upstream or serve the shaped demo dataset? */
-export function liveEnabled() {
-  return process.env.CW_LIVE === "1" || process.env.CW_LIVE === "true";
+/**
+ * Demo mode is now opt-in only (CW_DEMO=1). Live is the default behaviour; if the
+ * upstream is unreachable the UI shows a real error instead of fake batches.
+ */
+export function demoEnabled() {
+  return process.env.CW_DEMO === "1" || process.env.CW_DEMO === "true";
 }

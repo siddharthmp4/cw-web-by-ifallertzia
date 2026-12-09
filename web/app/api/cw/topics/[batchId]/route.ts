@@ -3,6 +3,7 @@ import { sessionCtx, json } from "@/lib/server-ctx";
 
 export async function GET(req: Request, { params }: { params: Promise<{ batchId: string }> }) {
   const { batchId } = await params;
-  const kind = (new URL(req.url).searchParams.get("kind") ?? "class") as "class" | "notes" | "dpp";
-  return json(await listTopics(batchId, kind, await sessionCtx()));
+  const sp = new URL(req.url).searchParams;
+  const kind = (sp.get("kind") ?? "class") as "class" | "notes" | "dpp";
+  return json(await listTopics(batchId, kind, await sessionCtx(), sp.get("paid") === "1"));
 }

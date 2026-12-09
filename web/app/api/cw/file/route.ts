@@ -14,17 +14,48 @@ import { json } from "@/lib/server-ctx";
 const ALLOWED_HOSTS = new Set([
   "storage.googleapis.com",
   "test-streams.mux.dev",
+  "dash.akamaized.net",
   "download.blender.org",
   "edge.api.brightcove.com",
   "players.akamai.com",
   "d2qohgpffhaffh.cloudfront.net",
   "picsum.photos",
+  "d1d3xs5gc9g0yj.cloudfront.net",
 ]);
-const ALLOWED_SUFFIX = [".asmultiverse.org", ".careerwill.com", ".brightcove.com", ".amazonaws.com"];
+
+/**
+ * Any host that appears in a thumbnail / poster / notes URL also needs to pass.
+ * CareerWill media is usually served from these families; add your own with
+ * CW_MEDIA_HOSTS="host1,host2" if a CDN is missing.
+ */
+const ALLOWED_SUFFIX = [
+  ".asmultiverse.org",
+  ".careerwill.com",
+  ".careerwillapp.com",
+  ".brightcove.com",
+  ".brightcove.net",
+  ".amazonaws.com",
+  ".cloudfront.net",
+  ".akamaized.net",
+  ".googleusercontent.com",
+  ".cloudinary.com",
+  ".digitaloceanspaces.com",
+  ".azureedge.net",
+  ".b-cdn.net",
+  ".mux.com",
+];
+
+function extraHosts() {
+  return (process.env.CW_MEDIA_HOSTS ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+}
 
 function hostAllowed(host: string) {
   const h = host.toLowerCase();
   if (ALLOWED_HOSTS.has(h)) return true;
+  if (extraHosts().includes(h)) return true;
   return ALLOWED_SUFFIX.some((s) => h.endsWith(s));
 }
 

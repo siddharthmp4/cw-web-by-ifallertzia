@@ -6,7 +6,17 @@
  * - Public CORS-enabled demo CDNs are fetched directly by the browser, so the
  *   player isn't limited by the server's own egress.
  */
-const PROXY_SUFFIX = [".asmultiverse.org", ".careerwill.com", ".brightcove.com", ".amazonaws.com"];
+const PROXY_SUFFIX = [
+  ".asmultiverse.org",
+  ".careerwill.com",
+  ".careerwillapp.com",
+  ".brightcove.com",
+  ".brightcove.net",
+  ".amazonaws.com",
+  ".cloudfront.net",
+  ".akamaized.net",
+  ".googleusercontent.com",
+];
 const DIRECT_HOSTS = ["test-streams.mux.dev", "dash.akamaized.net", "download.blender.org", "storage.googleapis.com"];
 
 export function mediaUrl(url: string): string {

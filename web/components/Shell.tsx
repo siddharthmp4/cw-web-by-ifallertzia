@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   DownloadIcon,
   HeartIcon,
+  InfoIcon,
   HistoryIcon,
   HomeIcon,
   KeyIcon,
@@ -154,6 +155,7 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
                 { href: "/search", label: "Search", icon: SearchIcon },
                 { href: "/downloads", label: "Downloads", icon: DownloadIcon },
                 { href: "/login", label: "Sign in / Auth key", icon: KeyIcon },
+                { href: "/status", label: "Connection test", icon: InfoIcon },
                 { href: "/settings", label: "Settings", icon: SettingsIcon },
               ].map((n) => (
                 <Link

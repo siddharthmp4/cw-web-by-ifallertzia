@@ -29,7 +29,8 @@ export default function BatchesPage() {
       const next: Batch[] = json?.data?.items ?? [];
       setItems((prev) => (p === 1 ? next : [...prev, ...next.filter((n) => !prev.some((x) => x.id === n.id))]));
       setHasMore(Boolean(json?.data?.hasMore));
-      if (json?.message && json?.upstream === "demo" && json?.ok === false) setError(json.message);
+      if (json?.ok === false) setError(json.message ?? "upstream error");
+      else setError(undefined);
     } catch (e: any) {
       setError(e?.message ?? "network error");
     } finally {

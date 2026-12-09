@@ -96,6 +96,11 @@ export default function SettingsPage() {
           </Section>
 
           <Section title="Connection">
+            <Row label="Connection test" hint="See the exact upstream handshake result">
+              <Link href="/status" className="text-[11px] font-semibold text-brand">
+                Run
+              </Link>
+            </Row>
             <Row label="Upstream" hint="The web app proxies the app’s signed API server-side">
               <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase text-brand">
                 {config.data?.upstream ?? "…"}
@@ -105,8 +110,8 @@ export default function SettingsPage() {
               <span className="text-[11px] text-muted">{config.data?.config?.apiVersion ?? ""}</span>
             </Row>
             <p className="px-3 pb-3 text-[10px] leading-relaxed text-muted">
-              Demo data is served when the upstream can’t be reached or when{" "}
-              <code>CW_LIVE</code> isn’t set. Configure it in <code>web/.env</code>.
+              Live API is the default. Demo fixtures load only if <code>CW_DEMO=1</code> is set.
+              If the feed is empty, open the connection test to see which hop failed.
             </p>
           </Section>
 

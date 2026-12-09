@@ -13,9 +13,17 @@ import type { Batch, Subject } from "@/lib/types";
 export default function BatchPage() {
   const { batchId } = useParams<{ batchId: string }>();
   const id = String(batchId);
-  const subjects = useApi<Subject[]>(`/api/cw/subjects/${id}`);
+  const [paid, setPaid] = useState(false);
+  const subjects = useApi<Subject[]>(`/api/cw/subjects/${id}${paid ? "?paid=1" : ""}`, [paid]);
   const feed = useApi<{ items: Batch[] }>(`/api/cw/batches?page=1&limit=50`);
   const batch = feed.data?.items.find((b) => String(b.id) === id);
+
+  useEffect(() => {
+    if (batch && String(batch.isPaid ?? "0") !== "0") setPaid(true);
+    else if (feed.data && String(feed.data.items.find((b) => String(b.id) === id)?.isPaid ?? "0") === "0") {
+      /* free batch → keep the short route */
+    }
+  }, [batch, feed.data, id]);
   const [fav, setFav] = useState(false);
 
   useEffect(() => {
@@ -80,6 +88,11 @@ export default function BatchPage() {
         </div>
 
         <h2 className="mb-2 text-sm font-bold">Subjects</h2>
+        {subjects.error && !subjects.loading && (
+          <div className="mb-2 rounded-xl border border-warn/40 bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+            {subjects.error}
+          </div>
+        )}
         {subjects.loading ? (
           <ul className="space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
