@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { BookIcon, ChevronRight, DownloadIcon, HeartIcon, ShareIcon } from "@/components/icons";
+import { Failure } from "@/components/Failure";
 import { useApi } from "@/components/useApi";
 import { getFavourites, subscribe, toggleFavourite } from "@/lib/store";
 import type { Batch, Subject } from "@/lib/types";
@@ -89,8 +90,12 @@ export default function BatchPage() {
 
         <h2 className="mb-2 text-sm font-bold">Subjects</h2>
         {subjects.error && !subjects.loading && (
-          <div className="mb-2 rounded-xl border border-warn/40 bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-            {subjects.error}
+          <div className="mb-2">
+            <Failure
+              result={{ ok: false, status: subjects.status ?? 0, data: null, message: subjects.error, upstream: subjects.upstream ?? "live" }}
+              title="Subjects failed to load"
+              onRetry={subjects.reload}
+            />
           </div>
         )}
         {subjects.loading ? (

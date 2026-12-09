@@ -16,6 +16,7 @@ import {
   BookIcon,
 } from "@/components/icons";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
+import { Failure } from "@/components/Failure";
 import { useApi } from "@/components/useApi";
 import { getFavourites, getHistory, getDownloads, subscribe, getRecentSearches } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
@@ -207,9 +208,12 @@ export default function HomePage() {
         </div>
 
         {batches.error && !batches.loading && (
-          <div className="mb-3 rounded-xl border border-warn/40 bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-            Could not load batches: {batches.error}.{" "}
-            <a href="/status" className="font-semibold underline">Run the connection test</a>
+          <div className="mb-3">
+            <Failure
+              result={{ ok: false, status: batches.status ?? 0, data: null, message: batches.error, upstream: batches.upstream ?? "live" }}
+              title="Batches failed to load"
+              onRetry={batches.reload}
+            />
           </div>
         )}
 

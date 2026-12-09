@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BatchCard, BatchCardSkeleton } from "@/components/BatchCard";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { BookIcon, FilterIcon } from "@/components/icons";
+import { Failure } from "@/components/Failure";
 import type { Batch } from "@/lib/types";
 
 type Filter = "all" | "free" | "paid";
@@ -15,7 +16,7 @@ export default function BatchesPage() {
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>("all");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status: number; message: string } | undefined>();
   const sentinel = useRef<HTMLDivElement | null>(null);
   const loadingRef = useRef(false);
 
@@ -29,10 +30,11 @@ export default function BatchesPage() {
       const next: Batch[] = json?.data?.items ?? [];
       setItems((prev) => (p === 1 ? next : [...prev, ...next.filter((n) => !prev.some((x) => x.id === n.id))]));
       setHasMore(Boolean(json?.data?.hasMore));
-      if (json?.ok === false) setError(json.message ?? "upstream error");
+      if (json?.ok === false)
+        setError({ status: json.status ?? 0, message: json.message ?? "upstream error" });
       else setError(undefined);
     } catch (e: any) {
-      setError(e?.message ?? "network error");
+      setError({ status: 0, message: e?.message ?? "network error" });
     } finally {
       setLoading(false);
       loadingRef.current = false;
@@ -97,7 +99,18 @@ export default function BatchesPage() {
         {!loading && shown.length === 0 && (
           <EmptyState icon={<BookIcon size={34} />} title="No batches here" hint="Try another filter." />
         )}
-        {error && <p className="mt-3 text-center text-[11px] text-warn">{error}</p>}
+        {error && (
+          <div className="mt-3">
+            <Failure
+              result={{ ok: false, status: error.status, data: null, message: error.message, upstream: "live" }}
+              title="Could not load batches"
+              onRetry={() => {
+                setPage(1);
+                load(1);
+              }}
+            />
+          </div>
+        )}
         <div ref={sentinel} className="h-10" />
         {!hasMore && shown.length > 0 && (
           <p className="pb-4 text-center text-[11px] text-muted">You’ve reached the end · {items.length} batches</p>

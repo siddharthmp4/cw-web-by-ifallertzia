@@ -20,7 +20,7 @@ Web app for browsing batches, watching lectures and downloading notes.
 | `/history` | Watch history |
 | `/favourites` | Saved batches |
 | `/downloads` | Downloads |
-| `/login` | Sign in |
+| `/login` | Sign in — the landing page until a session exists |
 | `/settings` | Theme and data |
 | `/status` | Connection test |
 
@@ -32,12 +32,39 @@ npm run dev      # http://localhost:3000
 npm run build && npm start
 ```
 
+## Signing in
+
+Nothing loads until you sign in. `/login` asks for your email and password (a
+16-character access key can be added under **Access key**), and every page and
+API route stays closed until the session cookie is set.
+
+**Remember this login** saves the credentials server-side so a returning visit
+can be restored with one tap. They are encrypted with AES-256-GCM before being
+written — never stored as plain text, never sent to the browser.
+
+Where they end up:
+
+| Host | Location |
+|---|---|
+| Local / any Node server | `.data/credentials.json` (or `CW_DATA_DIR`) |
+| Vercel | `/tmp/.cwbyifallertzia/credentials.json` |
+| Supabase, when configured | table `cw_credentials` |
+
+`/tmp` on Vercel survives a restart of the instance but not a new deployment.
+For logins that must survive redeploys, connect Supabase (see below). The
+sign-in screen shows the active location under the form.
+
 ## Configuration
 
 `.env.local` is optional. Defaults work as-is.
 
 ```bash
 CW_DEMO=0                         # 1 = load sample data (offline preview)
+# CW_SECRET=long-random-string    # key for encrypting saved logins
+# CW_DATA_DIR=/var/data           # where the encrypted store lives
+# SUPABASE_URL=https://….supabase.co
+# SUPABASE_SERVICE_KEY=…
+# SUPABASE_CREDENTIALS_TABLE=cw_credentials
 # CW_API_HOST=https://…           # override the API host
 # CW_API_ROUTES=/api-prefix        # override the route prefix
 # CW_API_VERSION=v1               # override the API version segment
