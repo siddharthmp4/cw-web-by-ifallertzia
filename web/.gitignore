@@ -7,3 +7,6 @@ out
 
 # typescript build info
 *.tsbuildinfo
+
+# encrypted credential store (local development)
+.data
