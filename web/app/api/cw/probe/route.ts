@@ -9,7 +9,7 @@
  * cut to keep the answer readable.
  */
 import { resolveConfig } from "@/lib/config";
-import { buildHeaders, signedFetch } from "@/lib/api-client";
+import { buildHeaders, signedFetch, cleanToken, tokenLooksTagged } from "@/lib/api-client";
 import { pickList } from "@/lib/api";
 import { sessionCtx, json } from "@/lib/server-ctx";
 
@@ -32,9 +32,9 @@ export async function GET(req: Request) {
   const batchId = sp.get("batchId") ?? "";
   if (!batchId) return json({ ok: false, message: "batchId is required" }, 400);
 
-  const chapterId = sp.get("chapterId") ?? "";
-  const subjectId = sp.get("subjectId") ?? "";
-  const topicId = sp.get("topicId") ?? "";
+  let chapterId = sp.get("chapterId") ?? "";
+  let subjectId = sp.get("subjectId") ?? "";
+  let topicId = sp.get("topicId") ?? "";
 
   const ctx = await sessionCtx();
   const { config } = await resolveConfig();
@@ -48,6 +48,27 @@ export async function GET(req: Request) {
   });
 
   const base = `${config.apiHost}${config.apiRoutes}`;
+
+  // Walk the chain automatically so the probe works from a batch id alone:
+  // first subject → first chapter → first topic.
+  const call = (url: string, query?: Record<string, string>) =>
+    signedFetch(url, { headers, query }).catch(() => ({ status: 0, json: null, text: "" }));
+
+  if (!subjectId) {
+    const r = await call(`${base}/batch-subject/${batchId}`, { type: "class", tab: "class" });
+    const first: any = pickList(r.json, ["subjectList", "subjects"])[0];
+    if (first?.id != null) subjectId = String(first.id);
+  }
+  if (!chapterId && subjectId) {
+    const r = await call(`${base}/batch-chapter/${batchId}`, { type: "class", subjectId });
+    const first: any = pickList(r.json, ["chapterList", "chapters"])[0];
+    if (first?.id != null) chapterId = String(first.id);
+  }
+  if (!topicId && subjectId && chapterId) {
+    const r = await call(`${base}/batch-topic/${batchId}`, { type: "class", subjectId, chapterId } as any);
+    const first: any = pickList(r.json, ["batch_topic", "topics"])[0];
+    if (first?.id != null) topicId = String(first.id);
+  }
   const calls: Array<{ label: string; url: string; query?: Record<string, string>; keys: string[] }> = [
     { label: "subjects", url: `${base}/batch-subject/${batchId}`, query: { type: "class", tab: "class" }, keys: ["subjectList", "subjects"] },
     { label: "chapters", url: `${base}/batch-chapter/${batchId}`, query: { type: "class", subjectId }, keys: ["chapterList", "chapters"] },
@@ -85,6 +106,14 @@ export async function GET(req: Request) {
   return json({
     ok: results.some((r) => r.rows > 0),
     signedIn: Boolean(ctx.token),
+    token: ctx.token
+      ? {
+          length: cleanToken(ctx.token).length,
+          wasTagged: tokenLooksTagged(ctx.token),
+          looksLikeJwt: cleanToken(ctx.token).split(".").length === 3,
+          head: `${cleanToken(ctx.token).slice(0, 8)}…`,
+        }
+      : null,
     apiRoutes: config.apiRoutes,
     apiVersion: config.apiVersion,
     params: { batchId, subjectId, chapterId, topicId },

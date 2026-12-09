@@ -43,6 +43,30 @@ export async function signTimestamp(ts: string, secret = DEFAULT_SECRET) {
   return b64urlToB64(bytesToB64(new Uint8Array(sig)));
 }
 
+/**
+ * The session tag the service may append to a token. Requests must carry the
+ * bare token; the app stores it stripped, so do the same.
+ */
+const TOKEN_TAGS = ["@ASMultiverseAppZ", "@ASMultiverse"];
+
+/** Strip anything the service adds around a token before it is used as a header. */
+export function cleanToken(raw?: string) {
+  let t = String(raw ?? "").trim();
+  if (!t) return "";
+  t = t.replace(/^Bearer\s+/i, "").trim();
+  for (const tag of TOKEN_TAGS) {
+    if (t.endsWith(tag)) t = t.slice(0, -tag.length);
+    if (t.startsWith(tag)) t = t.slice(tag.length);
+  }
+  return t.trim();
+}
+
+/** True when the value looked tagged (used by the probe, never shown in full). */
+export function tokenLooksTagged(raw?: string) {
+  const t = String(raw ?? "");
+  return TOKEN_TAGS.some((tag) => t.includes(tag)) || /^Bearer\s/i.test(t);
+}
+
 /** Base64(ts) */
 export function timestampKey(ts: string) {
   return Buffer.from(ts, "utf8").toString("base64");
@@ -53,7 +77,7 @@ export async function buildHeaders(input: SigningInput): Promise<Record<string, 
   const ts = String(Math.floor(Date.now() / 1000));
   return {
     "x-Client-Id": input.clientId || "fallback-web",
-    token: input.token || "",
+    token: cleanToken(input.token),
     usertype: "",
     appver: input.appVer || "21.06",
     apptype: "android",

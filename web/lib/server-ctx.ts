@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { CallContext } from "./api";
+import { cleanToken } from "./api-client";
 
 export interface Session {
   token?: string;
@@ -41,7 +42,8 @@ export async function isSignedIn(): Promise<boolean> {
 export async function sessionCtx(): Promise<CallContext> {
   const s = await getSession();
   return {
-    token: s.token,
+    // older sessions may still hold a tagged token — normalise on every read
+    token: cleanToken(s.token),
     user: s.user,
     clientId: s.clientId,
     authKey: s.authKey,

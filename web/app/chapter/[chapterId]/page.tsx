@@ -23,7 +23,12 @@ function ChapterInner() {
   const batchId = params.get("batchId") ?? "";
   const subjectId = params.get("subjectId") ?? "";
   const [kind, setKind] = useState<Kind>("class");
-  const topics = useApi<Topic[]>(`/api/cw/topics/${encodeURIComponent(chapterId)}?kind=${kind}`, [kind]);
+  const topics = useApi<Topic[]>(
+    `/api/cw/topics/${encodeURIComponent(chapterId)}?kind=${kind}&subjectId=${encodeURIComponent(
+      subjectId,
+    )}&chapterId=${encodeURIComponent(chapterId)}`,
+    [kind, subjectId, chapterId],
+  );
 
   // reset scroll on tab change like a ViewPager page
   useEffect(() => {
