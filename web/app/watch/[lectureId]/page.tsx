@@ -10,6 +10,7 @@ import { useApi } from "@/components/useApi";
 import { decodeLecture } from "@/lib/enc";
 import { mediaUrl } from "@/lib/media";
 import { Failure } from "@/components/Failure";
+import { WhyEmpty } from "@/components/WhyEmpty";
 import { addDownload, addHistory, getHistory, savePosition, subscribe } from "@/lib/store";
 import type { Lecture, NoteDoc, PlaybackSource } from "@/lib/types";
 
@@ -79,6 +80,14 @@ function WatchInner() {
             }}
             title="This lecture could not be opened"
             onRetry={playback.reload}
+          />
+        )}
+        {playback.error && !playback.loading && (
+          <WhyEmpty
+            batchId={batchId}
+            subjectId={String(lecture.subjectId ?? "")}
+            chapterId={String(lecture.chapterId ?? "")}
+            topicId={String(lecture.topicId ?? "")}
           />
         )}
         {playback.data && (

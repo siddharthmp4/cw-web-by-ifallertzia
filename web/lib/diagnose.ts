@@ -22,6 +22,20 @@ export function diagnose<T>(res: ApiResult<T> | undefined, fallback = "Unknown e
   const message = trim(res.message) || fallback;
   const status = res.status;
 
+  // the call went through, the service simply has no stream for this class
+  if (res.code === "NO_LINK") {
+    return {
+      status: "FAILED",
+      code: "NO_LINK",
+      reason: message,
+      fixes: [
+        "The class is listed but the service has not issued a stream link for it.",
+        "Open the API check on this page to see what the class detail returned.",
+        "Try another class — a class that already aired usually plays.",
+      ],
+    };
+  }
+
   if (status === 0) {
     return {
       status: "FAILED",
