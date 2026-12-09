@@ -505,11 +505,42 @@ export async function resolvePlayback(
       // playable lessonUrl (a class-list row often ships lessonUrl = "").
       const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
       const detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
-        signedFetch(url, { headers, query: { batchId } }),
+        signedFetch(url, {
+          headers,
+          query: {
+            batchId,
+            ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
+            ...((lecture as any).chapterId && String((lecture as any).chapterId) !== "0"
+              ? { chapterId: String((lecture as any).chapterId) }
+              : {}),
+          },
+        }),
       );
 
-      const detailNode =
+      let detailNode =
         pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
+
+      // the detail call came back empty → the same class is in the batch's
+      // class-list, which the app also reads (it ships lessonUrl for some rows)
+      if (!detailNode.lessonUrl && !detailNode.lessonExt) {
+        const list = await tryContent(config, `/class-list/${batchId}`, usesPaid, (url) =>
+          signedFetch(url, {
+            headers,
+            query: {
+              ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
+              ...((lecture as any).chapterId && String((lecture as any).chapterId) !== "0"
+                ? { chapterId: String((lecture as any).chapterId) }
+                : {}),
+              pToken: "",
+            },
+          }),
+        );
+        const row = (pickList(list.json, ["classList", "classes"]) as any[]).find(
+          (r) => String(r?.id ?? "") === videoId,
+        );
+        if (row) detailNode = row;
+      }
+
       const lessonExt: string = detailNode.lessonExt ?? String(lecture.lessonExt ?? "vdocrypt");
       const lessonUrl: string = String(detailNode.lessonUrl ?? (lecture as any).lessonUrl ?? "");
 
@@ -575,9 +606,11 @@ export async function resolvePlayback(
       const url = String(d.link ?? "");
       if (!url && d.ext !== "youtube") {
         throw new Error(
-          `The lesson has no playable link yet (format: ${d.lessonExt ?? "unknown"}${
-            d.message ? `, API said: ${d.message}` : ""
-          }).`,
+          `This class returned no video link (format: ${d.lessonExt ?? "unknown"}). ` +
+            (d.detailStatus
+              ? `The class detail answered ${d.detailStatus}${d.detailMessage ? ` · ${d.detailMessage}` : ""}. `
+              : "The class detail carried no lessonUrl. ") +
+            "Check /api/cw/probe for the raw answer.",
         );
       }
       const ext = d.ext ?? (url.includes(".m3u8") ? "hls" : "dash");
