@@ -97,6 +97,9 @@ export async function POST(req: Request) {
         message: res.message ?? "Sign-in could not be completed.",
         status: res.status,
         auto,
+        account: account ? `${account.slice(0, 2)}…${account.slice(-2)}` : null,
+        raw: (res as any).raw,
+        upstreamBody: (res as any).body,
       },
       502,
     );

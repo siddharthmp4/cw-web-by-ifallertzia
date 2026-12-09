@@ -212,6 +212,23 @@ export default function HomePage() {
           </div>
         </div>
 
+        {session.state === "blocked" && (
+          <div className="mb-3">
+            <Failure
+              result={{ ok: false, status: 401, data: null, message: session.message, upstream: "live" }}
+              title="Could not sign in automatically"
+              onRetry={session.retry}
+            />
+            <p className="mt-2 text-[11px] text-muted">
+              The content below needs your own account.{" "}
+              <Link href="/login" className="font-semibold text-brand underline">
+                Sign in manually
+              </Link>{" "}
+              and the batches will load.
+            </p>
+          </div>
+        )}
+
         {(session.state === "unavailable" || (batches.error && !batches.loading)) && (
           <div className="mb-3">
             <Failure
