@@ -1,14 +1,8 @@
 "use client";
 
 /**
- * Web port of `qgrapx.C0150` (Media3Helper / ExoPlayer) using dash.js + hls.js.
- *
- * What it reproduces from the APK:
- *  - DASH playback with ClearKey EME (`clearkeys` = "kid:key") or Widevine license URL
- *  - HLS playback (Brightcove live + vdocrypt HLS links)
- *  - speed control 0.25x – 4x (f714/f711 arrays in the APK)
- *  - quality/track selection, PiP, keyboard shortcuts, resume position
- *  - direct download of the media URL
+ * Video player: DASH (ClearKey / license URL), HLS and direct files, with speed
+ * control, quality selection, PiP, keyboard shortcuts, resume and download.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,7 +35,7 @@ function hexToB64url(hex: string) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Build the EME ClearKey license from "kid:key" — mirrors m2334's LocalMediaDrmCallback JSON. */
+/** Build the EME ClearKey license from "kid:key". */
 function clearKeyLicense(clearKeys: string) {
   const [kid, key] = clearKeys.split(":").map((s) => s.trim());
   const body = {
@@ -232,7 +226,7 @@ export function VideoPlayer({ source, startAt = 0, onProgress }: PlayerProps) {
     a.click();
   };
 
-  // keyboard shortcuts that mirror ExoPlayer defaults
+  // keyboard shortcuts
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     const v = videoRef.current;
     if (!v) return;

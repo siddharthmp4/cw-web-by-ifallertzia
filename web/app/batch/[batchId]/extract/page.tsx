@@ -6,11 +6,7 @@ import { Header, PageContainer } from "@/components/Shell";
 import { DownloadIcon, InfoIcon, PlayIcon, PdfIcon } from "@/components/icons";
 import { addDownload } from "@/lib/store";
 
-/**
- * ExtractBatchesActivity — walk the whole batch tree and collect every playable
- * lecture link + PDF. The server streams NDJSON progress; we render it like the
- * APK's `log_textview` console.
- */
+/** Walk the whole batch and collect every lecture link and PDF. */
 export default function ExtractPage() {
   const { batchId } = useParams<{ batchId: string }>();
   const [logs, setLogs] = useState<string[]>([]);

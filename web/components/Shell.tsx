@@ -98,7 +98,7 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
           ) : (
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
               <Logo />
-              <span className="truncate text-[15px] font-bold tracking-tight">Career Will</span>
+              <span className="truncate text-[15px] font-bold tracking-tight">cwbyifallertzia</span>
             </Link>
           )}
 
@@ -130,8 +130,8 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
               <div className="flex items-center gap-2">
                 <Logo />
                 <div>
-                  <p className="text-sm font-bold leading-tight">Career Will</p>
-                  <p className="text-[11px] text-white/75">web · TheMadXABhi port</p>
+                  <p className="text-sm font-bold leading-tight">cwbyifallertzia</p>
+                  <p className="text-[11px] text-white/75">by ifallertzia</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-full p-1 hover:bg-white/15">
@@ -224,16 +224,7 @@ export function BottomNav() {
 export function Footer() {
   return (
     <footer className="mx-auto mt-10 max-w-6xl px-3 pb-24 pt-6 text-center text-[11px] text-muted md:pb-10">
-      <p>
-        Web port of the CareerWill Android app protocol · original app, API and content © CareerWill /
-        TheMadXABhi.
-      </p>
-      <p className="mt-1">
-        UI rebuilt from the decompiled APK for interoperability.{" "}
-        <Link href="/settings" className="underline">
-          About this build
-        </Link>
-      </p>
+      <p>cwbyifallertzia · built by ifallertzia</p>
     </footer>
   );
 }

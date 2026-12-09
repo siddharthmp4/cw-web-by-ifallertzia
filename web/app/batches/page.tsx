@@ -8,7 +8,7 @@ import type { Batch } from "@/lib/types";
 
 type Filter = "all" | "free" | "paid";
 
-/** Port of FreeBatchesFragmentActivity (C0101) + C0094 pagination-on-scroll. */
+/** Batches feed with infinite scroll. */
 export default function BatchesPage() {
   const [items, setItems] = useState<Batch[]>([]);
   const [page, setPage] = useState(1);

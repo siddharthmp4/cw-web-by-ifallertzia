@@ -2,14 +2,12 @@ import { loginWithPassword, loginWithToken } from "@/lib/api";
 import { json, encodeSession, COOKIE } from "@/lib/server-ctx";
 
 /**
- * Two sign-in paths, both from SigninActivity:
- *   • email + password  → POST /login-other   (response data.token)
- *   • existing JWT      → GET  /login-token
- * On success the token is stored in an httpOnly cookie, like SharedPreferences `tok`.
+ * Sign in with email + password (POST /login-other) or an existing token
+ * (GET /login-token). On success the token is kept in an httpOnly cookie.
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const clientId = String(body.clientId ?? "cw-web");
+  const clientId = String(body.clientId ?? "cwbyifallertzia");
   const email = String(body.email ?? "").trim();
   const password = String(body.password ?? "");
   const token = String(body.token ?? "").trim();

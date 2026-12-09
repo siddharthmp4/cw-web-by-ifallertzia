@@ -1,18 +1,14 @@
 /**
- * Signed upstream client — a faithful port of the APK's
- * `qgrapx.C0126` (HeaderUtil), `qgrapx.C0344` (HMAC signer) and `qgrapx.C0229`
- * (RequestNetworkController). Server-side only: the HMAC secret must never
- * reach the browser.
- *
- * NOTE: `secret` is kept in config.ts, not here, so this module stays generic.
+ * Signed API client. Server-side only: the signing secret never reaches the
+ * browser.
  */
 
 export const DEFAULT_SECRET = "1mBD4OQnsBMBaN6oISWwTmryX1lHjkW9XLZhsirCOT0=";
-/** hard-coded "startapi" id from MainActivity.m445() */
+/** config bootstrap id */
 export const START_API = "5eb393ee95fab7468a79d187";
-/** remote config document (RunnableC0158) */
+/** remote config document */
 export const CONFIG_URL = "https://abhiguru143.github.io/asmultiverse/app.json";
-/** brightcove account used for live classes (C0109) */
+/** account used for live classes */
 export const BRIGHTCOVE_ACCOUNT = "6206459123001";
 
 export interface SigningInput {
@@ -34,8 +30,8 @@ function bytesToB64(bytes: Uint8Array) {
   return Buffer.from(bin, "binary").toString("base64");
 }
 
-/** HMAC-SHA256(ts, secret) base64 — mirrors C0344.m2532 */
-export async function madxSignature(ts: string, secret = DEFAULT_SECRET) {
+/** HMAC-SHA256(ts, secret) base64 */
+export async function signTimestamp(ts: string, secret = DEFAULT_SECRET) {
   const key = await crypto.subtle.importKey(
     "raw",
     Buffer.from(secret, "base64"),
@@ -47,14 +43,12 @@ export async function madxSignature(ts: string, secret = DEFAULT_SECRET) {
   return b64urlToB64(bytesToB64(new Uint8Array(sig)));
 }
 
-/** Base64(ts) with NO_WRAP, like android.util.Base64.NO_WRAP */
-export function madxAuthKey(ts: string) {
+/** Base64(ts) */
+export function timestampKey(ts: string) {
   return Buffer.from(ts, "utf8").toString("base64");
 }
 
-/**
- * Build the header set of C0126.m2279() plus the per-request signature headers.
- */
+/** Build the header set plus the per-request signature headers. */
 export async function buildHeaders(input: SigningInput): Promise<Record<string, string>> {
   const ts = String(Math.floor(Date.now() / 1000));
   return {
@@ -66,13 +60,13 @@ export async function buildHeaders(input: SigningInput): Promise<Record<string, 
     Connection: "keep-alive",
     "Cache-Control": "no-cache",
     "Content-Type": "application/json",
-    "MadX-Auth-Key": madxAuthKey(ts),
-    "MadX-Auth-Signature": await madxSignature(ts, input.secret || DEFAULT_SECRET),
+    "MadX-Auth-Key": timestampKey(ts),
+    "MadX-Auth-Signature": await signTimestamp(ts, input.secret || DEFAULT_SECRET),
     "X-Auth-Key": input.authKey || "",
   };
 }
 
-/** GET/POST with the APK's semantics: querystring for GET, JSON body for POST. */
+/** GET/POST helper: querystring for GET, JSON body for POST. */
 export async function signedFetch(
   url: string,
   opts: {

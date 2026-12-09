@@ -19,7 +19,7 @@ import { mediaUrl } from "@/lib/media";
 import type { Lecture, NoteDoc } from "@/lib/types";
 import { useEffect } from "react";
 
-/** LecturesActivity (classes) + NotesActivity (PDFs) for one topic. */
+/** Classes (lectures) and PDF notes for one topic. */
 function TopicInner() {
   const { chapterId, topicId } = useParams<{ chapterId: string; topicId: string }>();
   const params = useSearchParams();

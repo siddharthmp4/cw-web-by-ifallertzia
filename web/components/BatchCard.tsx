@@ -48,7 +48,7 @@ export function BatchCard({ batch, priority }: { batch: Batch; priority?: boolea
         <div className="space-y-1 p-3">
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{batch.batchName}</h3>
           <div className="flex items-center justify-between text-xs text-muted">
-            <span className="truncate">{batch.instructorName ?? "CareerWill Faculty"}</span>
+            <span className="truncate">{batch.instructorName ?? "Faculty"}</span>
             {typeof batch.students === "string" && <span>{batch.students} learners</span>}
           </div>
         </div>

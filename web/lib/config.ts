@@ -1,18 +1,9 @@
 /**
- * Runtime configuration — port of MainActivity.m445() + C0161/C0156.
- *
- *   GET https://abhiguru143.github.io/asmultiverse/app.json
- *        -> { success, data: { api: "<homeApi>" } }
- *   GET {homeApi}/madxabhi/{START_API}/details
- *        -> { success, data: { cwData: {...}, imageSlider: {...} } }
- *
- * `cwData` holds apiHost / apiRoutes / apiVersion / cwkey, each passed through the
- * APK's alphabet substitution (qgrapx.C0342.m2528).
- *
- * There is NO silent demo fallback here: if a hop fails we record it so the UI
- * and /api/cw/status can show the operator exactly what broke.
+ * Runtime configuration. Loads the config document, then the config details, and
+ * merges them over the baked-in defaults. Every hop is recorded in `trace` so the
+ * connection test can show exactly what failed.
  */
-import { CONFIG_URL, START_API, DEFAULT_SECRET } from "./upstream";
+import { CONFIG_URL, START_API, DEFAULT_SECRET } from "./api-client";
 
 export interface CwConfig {
   apiHost: string;
@@ -46,7 +37,7 @@ export interface ConfigTrace {
 const SUB_FROM = "fghIJKlmnoptuvwxyzUVWXYZDEijkOPQRSqrsTabcABCdeFGHLMN";
 const SUB_TO = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** qgrapx.C0342.m2528 — alphabet substitution applied to config strings */
+/** alphabet substitution applied to config strings */
 export function decodeAlphabet(value: unknown): string {
   if (typeof value !== "string" || !value) return "";
   let out = "";
@@ -57,13 +48,16 @@ export function decodeAlphabet(value: unknown): string {
   return out;
 }
 
-/** Values baked in from the APK, used when the remote config can't be read. */
-export const APK_DEFAULTS: CwConfig = {
+/** API route prefix the service expects */
+const DEFAULT_ROUTES = "/madxabhi";
+
+/** Defaults used when the remote config can't be read. */
+export const DEFAULT_CONFIG: CwConfig = {
   apiHost: process.env.CW_API_HOST || "https://api.asmultiverse.org",
-  apiRoutes: process.env.CW_API_ROUTES || "/madxabhi",
+  apiRoutes: process.env.CW_API_ROUTES || DEFAULT_ROUTES,
   apiVersion: "v1",
   homeApi: process.env.CW_API_HOST || "https://api.asmultiverse.org",
-  genRoutes: "/madxabhi/gen",
+  genRoutes: `${DEFAULT_ROUTES}/gen`,
   downloadApi: "https://api.asmultiverse.org",
   cwkey: "",
   appVer: "21.06",
@@ -117,7 +111,7 @@ export async function resolveConfig(force = false): Promise<{
   }
 
   const trace: ConfigTrace[] = [];
-  const merged: CwConfig = { ...APK_DEFAULTS };
+  const merged: CwConfig = { ...DEFAULT_CONFIG };
   let live = false;
 
   const appJson = await getJson(CONFIG_URL, trace, "app.json");
@@ -128,7 +122,7 @@ export async function resolveConfig(force = false): Promise<{
   }
 
   const details = await getJson(
-    `${merged.homeApi}/madxabhi/${START_API}/details`,
+    `${merged.homeApi}${DEFAULT_ROUTES}/${START_API}/details`,
     trace,
     "details",
   );
@@ -182,10 +176,7 @@ export async function resolveConfig(force = false): Promise<{
   return { config: merged, live, trace };
 }
 
-/**
- * Demo mode is now opt-in only (CW_DEMO=1). Live is the default behaviour; if the
- * upstream is unreachable the UI shows a real error instead of fake batches.
- */
+/** Demo data is opt-in only (CW_DEMO=1). */
 export function demoEnabled() {
   return process.env.CW_DEMO === "1" || process.env.CW_DEMO === "true";
 }

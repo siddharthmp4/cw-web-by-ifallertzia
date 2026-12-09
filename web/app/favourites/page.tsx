@@ -8,7 +8,7 @@ import { HeartIcon } from "@/components/icons";
 import { getFavourites, subscribe } from "@/lib/store";
 import type { Batch } from "@/lib/types";
 
-/** `fav.paidFavListView` — the app's Favourite tab. */
+/** Favourites. */
 export default function FavouritesPage() {
   const [items, setItems] = useState<Batch[]>([]);
   useEffect(() => {

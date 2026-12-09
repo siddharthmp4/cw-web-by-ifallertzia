@@ -1,10 +1,6 @@
 /**
- * Data layer — one function per upstream endpoint from
- * docs/APP-REVERSE-ENGINEERING.md §4.
- *
- * Live is the default. Nothing is silently replaced with fake data: when the
- * upstream fails you get `ok:false` + the real message and the UI shows an error
- * state. Demo fixtures only appear when `CW_DEMO=1` is set explicitly.
+ * Data layer. Live is the default; failures come back as `ok:false` with the real
+ * message so the UI can show an error instead of fake data.
  */
 import { resolveConfig, demoEnabled } from "./config";
 import {
@@ -16,7 +12,7 @@ import {
   topicsFor,
   DEMO_STREAMS,
 } from "./demo-data";
-import { buildHeaders, signedFetch, BRIGHTCOVE_ACCOUNT } from "./upstream";
+import { buildHeaders, signedFetch, BRIGHTCOVE_ACCOUNT } from "./api-client";
 import type {
   ApiResult,
   Batch,
@@ -42,7 +38,7 @@ const ctxHeaders = async (ctx: CallContext) => {
   return {
     config,
     headers: await buildHeaders({
-      clientId: ctx.clientId ?? "cw-web",
+      clientId: ctx.clientId ?? "cwbyifallertzia",
       token: ctx.token,
       appVer: config.appVer,
       cwkey: config.cwkey,
@@ -52,7 +48,7 @@ const ctxHeaders = async (ctx: CallContext) => {
   };
 };
 
-/** free content uses the short route, paid adds `/api/{apiVersion}` (see §4) */
+/** free content uses the short route, paid adds `/api/{apiVersion}` */
 function contentUrl(
   config: { apiHost: string; apiRoutes: string; apiVersion: string },
   route: string,
@@ -62,10 +58,7 @@ function contentUrl(
   return paid ? `${base}/api/${config.apiVersion}${route}` : `${base}${route}`;
 }
 
-/**
- * Run an upstream call. `shape` extracts the useful payload; `demo` is only used
- * when demo mode is explicitly switched on.
- */
+/** Run an API call. `demo` is only used when demo mode is switched on. */
 async function call<T>(
   fn: () => Promise<{ status: number; json: any }>,
   shape: (json: any) => T,
@@ -355,10 +348,7 @@ export interface SessionResult {
   user?: string;
 }
 
-/**
- * SigninActivity + C0327: email/password → POST /login-other
- * `{ email, password }`, body carries device fields, response is `data.token`.
- */
+/** Email/password sign-in. */
 export async function loginWithPassword(
   email: string,
   password: string,
@@ -366,11 +356,11 @@ export async function loginWithPassword(
 ): Promise<ApiResult<SessionResult>> {
   const { config, headers } = await ctxHeaders(ctx);
   const extra = {
-    deviceIMEI: ctx.clientId ?? "cw-web",
+    deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
     deviceType: "android",
     deviceModel: "web",
     deviceVersion: "1",
-    deviceToken: ctx.clientId ?? "cw-web",
+    deviceToken: ctx.clientId ?? "cwbyifallertzia",
   };
   return call(
     () =>
@@ -384,7 +374,7 @@ export async function loginWithPassword(
   );
 }
 
-/** GET /login-token — validate an existing JWT. */
+/** Validate an existing token. */
 export async function loginWithToken(token: string, ctx: CallContext = {}): Promise<ApiResult<SessionResult>> {
   const { config, headers } = await ctxHeaders({ ...ctx, token });
   return call(

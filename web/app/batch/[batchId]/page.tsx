@@ -9,7 +9,7 @@ import { useApi } from "@/components/useApi";
 import { getFavourites, subscribe, toggleFavourite } from "@/lib/store";
 import type { Batch, Subject } from "@/lib/types";
 
-/** PhysicsActivity — batch landing → subject list (`/batch-subject/{id}`). */
+/** Batch landing page with its subject list. */
 export default function BatchPage() {
   const { batchId } = useParams<{ batchId: string }>();
   const id = String(batchId);
@@ -34,7 +34,7 @@ export default function BatchPage() {
 
   const share = async () => {
     const url = window.location.href;
-    if (navigator.share) await navigator.share({ title: batch?.batchName ?? "Career Will batch", url });
+    if (navigator.share) await navigator.share({ title: batch?.batchName ?? "Batch", url });
     else await navigator.clipboard.writeText(url);
   };
 
@@ -50,7 +50,7 @@ export default function BatchPage() {
             <div className="absolute bottom-3 left-3 right-3">
               <h1 className="text-base font-bold text-white">{batch?.batchName ?? `Batch #${id}`}</h1>
               <p className="text-[11px] text-white/80">
-                {batch?.instructorName ?? "CareerWill Faculty"} · #{id}
+                {batch?.instructorName ?? "Faculty"} · #{id}
               </p>
             </div>
           </div>

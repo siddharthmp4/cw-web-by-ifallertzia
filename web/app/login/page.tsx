@@ -91,10 +91,9 @@ export default function LoginPage() {
       <PageContainer>
         <div className="mx-auto max-w-md space-y-4">
           <div className="rounded-2xl bg-brand p-4 text-white shadow">
-            <p className="text-lg font-bold">CareerWill account</p>
+            <p className="text-lg font-bold">Sign in</p>
             <p className="text-xs text-white/80">
-              Use the same email &amp; password as the CareerWill app. The session token is stored
-              server-side in an httpOnly cookie.
+              Use your account email and password to continue.
             </p>
           </div>
 
@@ -200,8 +199,7 @@ export default function LoginPage() {
               />
               <p className="flex items-start gap-1 text-[10px] text-muted">
                 <InfoIcon size={12} className="mt-0.5 shrink-0" />
-                Sent as the <code>X-Auth-Key</code> header on every request. The APK generates one
-                through its own task flow (<code>/generate</code> → <code>/verify</code>).
+                Your 16-character access key.
               </p>
               <button
                 disabled={busy || authKey.trim().length !== 16}

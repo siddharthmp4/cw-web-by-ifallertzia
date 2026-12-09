@@ -1,16 +1,6 @@
 /**
- * Bulk batch crawler — the web equivalent of `qgrapx.C0109` (FetchBatch) /
- * ExtractBatchesActivity. The APK walks the whole tree sequentially:
- *
- *   /batch-topic/{b}?type=class
- *     → /batch-detail/{b}?topicId=   (classes)
- *         → /class-detail/{vid}     (lessonUrl + lessonExt)
- *             → …/getVideoDetailsDrm (playable link)
- *     → /batch-topic/{b}?type=notes
- *         → /batch-notes/{b}?topicId= (PDF docs)
- *
- * We do the same, with a small concurrency window and a hard cap so a request
- * can't run away. Streamed back as NDJSON progress lines.
+ * Bulk batch crawler. Walks subjects → chapters → topics and collects class links
+ * and PDFs, streamed back as NDJSON progress lines.
  */
 import {
   listNotes,

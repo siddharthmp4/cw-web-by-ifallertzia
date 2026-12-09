@@ -12,7 +12,7 @@ import { mediaUrl } from "@/lib/media";
 import { addDownload, addHistory, getHistory, savePosition, subscribe } from "@/lib/store";
 import type { Lecture, NoteDoc, PlaybackSource } from "@/lib/types";
 
-/** PlayerActivity — resolves `/getVideoDetailsDrm` then plays. */
+/** Player page. */
 function WatchInner() {
   const { lectureId } = useParams<{ lectureId: string }>();
   const params = useSearchParams();

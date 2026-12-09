@@ -15,7 +15,7 @@ import {
   getTheme,
 } from "@/lib/store";
 
-/** SettingsActivity — theme, storage, session, about. */
+/** Settings: theme, storage, session. */
 export default function SettingsPage() {
   const config = useApi<any>(`/api/cw/config`);
   const [counts, setCounts] = useState({ fav: 0, hist: 0, dl: 0 });
@@ -80,12 +80,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section title="Session">
-            <Row label="Sign in" hint="Token or 16-char auth key" icon={<KeyIcon size={16} />}>
+            <Row label="Sign in" hint="Email &amp; password or auth key" icon={<KeyIcon size={16} />}>
               <Link href="/login" className="text-[11px] font-semibold text-brand">
                 Manage
               </Link>
             </Row>
-            <Row label="Sign out" hint="Clears the httpOnly session cookie">
+            <Row label="Sign out" hint="Clear your session">
               <button
                 onClick={signOut}
                 className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-warn"
@@ -96,12 +96,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section title="Connection">
-            <Row label="Connection test" hint="See the exact upstream handshake result">
+            <Row label="Connection test" hint="Check the API connection">
               <Link href="/status" className="text-[11px] font-semibold text-brand">
                 Run
               </Link>
             </Row>
-            <Row label="Upstream" hint="The web app proxies the app’s signed API server-side">
+            <Row label="Upstream" hint="API connection">
               <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase text-brand">
                 {config.data?.upstream ?? "…"}
               </span>
@@ -109,24 +109,13 @@ export default function SettingsPage() {
             <Row label="API host" hint={config.data?.config?.apiHost ?? "—"}>
               <span className="text-[11px] text-muted">{config.data?.config?.apiVersion ?? ""}</span>
             </Row>
-            <p className="px-3 pb-3 text-[10px] leading-relaxed text-muted">
-              Live API is the default. Demo fixtures load only if <code>CW_DEMO=1</code> is set.
-              If the feed is empty, open the connection test to see which hop failed.
-            </p>
+
           </Section>
 
           <Section title="About">
-            <Row label="Version" hint="web build · ported from 21.06 TheMadXABhi">
+            <Row label="Version" hint="cwbyifallertzia">
               <span className="text-[11px] text-muted">1.0.0</span>
             </Row>
-            <div className="px-3 pb-3 text-[10px] leading-relaxed text-muted">
-              <p>
-                This is an independent web re-implementation of the CareerWill Android client
-                interface and its documented API protocol. All course content, branding and
-                trademarks belong to their respective owners. See{" "}
-                <code>docs/APP-REVERSE-ENGINEERING.md</code> for the full protocol writeup.
-              </p>
-            </div>
           </Section>
         </div>
       </PageContainer>

@@ -7,7 +7,7 @@ import { ChevronRight, GridIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
 import type { Chapter } from "@/lib/types";
 
-/** BatchChaptersActivity — `/batch-chapter/{batch}?subjectId=` → chapters. */
+/** Chapter list for a subject. */
 export default function SubjectPage() {
   const { batchId, subjectId } = useParams<{ batchId: string; subjectId: string }>();
   const chapters = useApi<Chapter[]>(`/api/cw/chapters/${batchId}?subjectId=${encodeURIComponent(subjectId)}`);

@@ -6,8 +6,7 @@ import { Header, PageContainer } from "@/components/Shell";
 import { CheckIcon, CloseIcon, InfoIcon } from "@/components/icons";
 
 /**
- * Connection self-test page. Shows the exact upstream handshake steps so you can
- * see whether a deployment is really talking to the CareerWill API.
+ * Connection test page.
  */
 export default function StatusPage() {
   const [data, setData] = useState<any>();
@@ -37,8 +36,7 @@ export default function StatusPage() {
           <div className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm font-bold">Is this deployment reaching the API?</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
-              Runs the same two-hop config handshake the Android app performs, then fetches one page
-              of batches. If anything fails you’ll see the exact hop and HTTP status.
+              Checks the API connection and loads a sample of batches.
             </p>
             <button
               onClick={run}
@@ -111,7 +109,7 @@ export default function StatusPage() {
 
           {data && !data.demoMode && (
             <p className="rounded-xl border border-line bg-surface p-3 text-[11px] leading-relaxed text-muted">
-              Still empty? The upstream may need a valid session or a 16-char auth key.{" "}
+              Still empty?{" "}
               <Link href="/login" className="font-semibold text-brand underline">
                 Sign in / add a key
               </Link>{" "}

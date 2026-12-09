@@ -1,8 +1,4 @@
-/**
- * Connection self-test. Visit /api/cw/status on the deployed site to see exactly
- * how far the upstream handshake gets. This is the fastest way to tell whether a
- * deployment can actually reach the CareerWill API.
- */
+/** Connection test endpoint. */
 import { resolveConfig, demoEnabled } from "@/lib/config";
 import { sessionCtx, json } from "@/lib/server-ctx";
 

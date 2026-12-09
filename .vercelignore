@@ -1,19 +1,11 @@
-# Keep the Vercel upload small.
-#
-# This repo also contains a ~300 MB decompiled APK dump (smali/sources/resources
-# + jadx-report.json). Only the Next.js app in `web/` needs to be uploaded.
-# NOTE: `.vercelignore` uses .gitignore syntax — a leading `!` re-includes.
-
-# ── APK dump (not needed at runtime) ────────────────────────────────
+# Only the app in `web/` is needed.
 /smali
 /sources
 /resources
 /jadx-report.json
-/annotated
-/tools
 /ANDROID-RECONSTRUCTION.txt
 
-# ── build leftovers ─────────────────────────────────────────────────
+# build leftovers
 **/node_modules
 **/.next
 **/out

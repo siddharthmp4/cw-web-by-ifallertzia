@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-/** Serves the bundled sample PDF (mirrors the APK's DownloadManager PDF flow). */
+/** Serves the bundled sample PDF. */
 export async function GET(req: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   try {

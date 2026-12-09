@@ -1,11 +1,6 @@
 /**
- * Demo provider.
- *
- * The upstream host is not reachable from the build sandbox (Cloudflare + egress
- * allowlist) and paid routes additionally require a 16-char `X-Auth-Key`.
- * This dataset mirrors the *exact* response shapes of the APK so the whole UI
- * (search, pagination, batch tree, player, downloads) works end-to-end.
- * Flip `CW_LIVE=1` with a reachable upstream to go live.
+ * Demo dataset, used only when CW_DEMO=1. Mirrors the real response shapes so the
+ * whole UI works offline.
  */
 import type { Batch, Chapter, Lecture, NoteDoc, Subject, Topic } from "./types";
 
@@ -89,7 +84,7 @@ export function notesFor(chapterId: string, topicId: string): NoteDoc[] {
 /**
  * Public sample streams used by the demo player. They are CORS-enabled, so the
  * browser fetches them directly (see lib/media.ts). Real lectures stream through
- * the signed proxy with Widevine/ClearKey exactly as the APK does.
+ * the proxy with ClearKey/license URLs.
  */
 export const DEMO_STREAMS = {
   hls: {

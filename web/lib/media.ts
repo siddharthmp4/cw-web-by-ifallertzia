@@ -1,10 +1,6 @@
 /**
- * Decide whether a media URL must go through our signed/authorised proxy.
- *
- * - Upstream (asmultiverse / careerwill / brightcove / S3) media needs the
- *   server-side auth that the browser doesn't have → proxy it.
- * - Public CORS-enabled demo CDNs are fetched directly by the browser, so the
- *   player isn't limited by the server's own egress.
+ * Decide whether a media URL must go through the media proxy. Protected CDNs are
+ * proxied (they need server-side auth); public CORS-enabled hosts load directly.
  */
 const PROXY_SUFFIX = [
   ".asmultiverse.org",
@@ -34,5 +30,5 @@ export function mediaUrl(url: string): string {
   return `/api/cw/file?u=${encodeURIComponent(url)}`;
 }
 
-/** Hosts that may be proxied by /api/cw/file (kept in sync with the route). */
+/** Hosts that may be proxied by /api/cw/file. */
 export const PROXY_ALLOWED_SUFFIX = PROXY_SUFFIX;

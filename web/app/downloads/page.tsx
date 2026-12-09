@@ -6,7 +6,7 @@ import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { DownloadIcon, PdfIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { getDownloads, removeDownload, subscribe, type DownloadEntry } from "@/lib/store";
 
-/** Web stand-in for the APK's DownloadManager list (`/AS-MULTIVERSE` folder view). */
+/** Downloads list. */
 export default function DownloadsPage() {
   const [items, setItems] = useState<DownloadEntry[]>([]);
   useEffect(() => {

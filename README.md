@@ -1,25 +1,46 @@
-# cw-web — CareerWill web port
+# cwbyifallertzia
 
-This repository contains two things:
+A web app for browsing batches, watching lectures and downloading notes.
 
-| Path | What it is |
-|---|---|
-| `web/` | **The web app** — Next.js port of the CareerWill Android client. **This is what you deploy.** |
-| `sources/` `smali/` `resources/` `jadx-report.json` | Decompiled APK dump (~300 MB) used for reverse engineering only |
-| `docs/APP-REVERSE-ENGINEERING.md` | The API/protocol writeup |
-| `annotated/` `tools/` | De-obfuscated sources + StringFog decoder scripts |
+**by ifallertzia**
 
-## Running / deploying
+## Features
+
+- Search batches
+- Batch → subject → chapter → classes / notes / DPP
+- Video player: DASH, HLS, speed control, quality, picture-in-picture, resume
+- PDF notes and lecture downloads
+- Watch history and favourites
+- Sign in with email & password, or an access key
+- Light / dark theme
+
+## Run locally
 
 ```bash
 cd web
 npm install
-npm run dev
+npm run dev      # http://localhost:3000
 ```
 
-> **Deploying to Vercel?** Set the project **Root Directory to `web`**, or run
-> `npx vercel deploy --prod` from inside `web/`. If the root directory is left at
-> the repo root, there is no `package.json` there, so hosts serve an empty site and
-> you get `404 NOT_FOUND`.
+## Deploy
 
-See [`web/README.md`](web/README.md) for the feature list and architecture.
+The app lives in the `web/` folder.
+
+On Vercel, set the project **Root Directory** to `web`, or deploy straight from
+that folder:
+
+```bash
+cd web
+npx vercel deploy --prod
+```
+
+## Structure
+
+```
+web/                  the app
+web/app/              pages and API routes
+web/components/       UI components
+web/lib/              data layer and helpers
+```
+
+See [`web/README.md`](web/README.md) for details.

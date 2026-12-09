@@ -1,6 +1,5 @@
 /**
- * Shared types mirroring the reverse-engineered CareerWill API payloads.
- * See docs/APP-REVERSE-ENGINEERING.md §4 for the endpoint map.
+ * Shared data types.
  */
 
 export interface Batch {
@@ -59,7 +58,7 @@ export interface PlaybackSource {
   url: string;
   /** clearkeys in `kid:key` form when present */
   clearKeys?: string;
-  /** widevine license url when the asset is not clearkey */
+  /** license url when the asset is not clear-key */
   licenseUrl?: string;
   mimeType?: string;
   /** direct download url */
@@ -83,7 +82,7 @@ export interface Paged<T> {
   hasMore: boolean;
 }
 
-/** Watch-history row stored on the device (`history.historyListView`). */
+/** Watch-history row stored on the device. */
 export interface HistoryEntry extends Lecture {
   batchId: string;
   topicId: string;

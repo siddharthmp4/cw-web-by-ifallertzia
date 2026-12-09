@@ -7,7 +7,7 @@ import { HistoryIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { clearHistory, getHistory, removeHistory, subscribe, type HistoryEntry } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
 
-/** `history.historyListView` — LecturesActivity's watch history. */
+/** Watch history. */
 export default function HistoryPage() {
   const [items, setItems] = useState<HistoryEntry[]>([]);
   useEffect(() => {

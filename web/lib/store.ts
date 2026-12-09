@@ -1,9 +1,6 @@
 "use client";
 
-/**
- * Browser-side persistence — the web equivalent of the APK's SharedPreferences
- * buckets: `fav` (paidFavListView), `history` (historyListView), `a` (theme).
- */
+/** Browser-side persistence: favourites, history, downloads, theme. */
 import type { Batch, Lecture } from "./types";
 
 const listeners = new Set<() => void>();

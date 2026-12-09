@@ -1,13 +1,6 @@
 /**
- * Media/PDF proxy.
- *
- * Why it exists (and why it's not a free-for-all):
- *  - Media hosts (Brightcove, S3, `downloadApi`) send no CORS headers and need
- *    `Range` support; hls.js/dash.js and PDF.js are happier going same-origin.
- *  - The signed upstream may require the `X-Auth-Key` / cookies the browser does
- *    not have.
- *
- * SSRF guard — only these origins may be proxied:
+ * Media/PDF proxy. Many media hosts send no CORS headers and expect server-side
+ * auth, so requests are forwarded from here. Only allow-listed hosts may be fetched.
  */
 import { json } from "@/lib/server-ctx";
 
@@ -25,7 +18,7 @@ const ALLOWED_HOSTS = new Set([
 
 /**
  * Any host that appears in a thumbnail / poster / notes URL also needs to pass.
- * CareerWill media is usually served from these families; add your own with
+ * Media is usually served from these families; add your own with
  * CW_MEDIA_HOSTS="host1,host2" if a CDN is missing.
  */
 const ALLOWED_SUFFIX = [

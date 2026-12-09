@@ -3,11 +3,13 @@ import "./globals.css";
 import { BottomNav, Footer } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "Career Will — Web",
-  description:
-    "Search batches, browse subjects & chapters, play lectures with DRM/HLS support, and download notes — the web port of the CareerWill Android app.",
-  applicationName: "Career Will Web",
+  title: "cwbyifallertzia",
+  description: "Search batches, browse subjects and chapters, play lectures and download notes.",
+  applicationName: "cwbyifallertzia",
   icons: { icon: "/logo.svg" },
+  authors: [{ name: "ifallertzia" }],
+  creator: "ifallertzia",
+  publisher: "ifallertzia",
 };
 
 export const viewport: Viewport = {

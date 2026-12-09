@@ -15,7 +15,7 @@ const TABS: Array<{ id: Kind; label: string }> = [
   { id: "dpp", label: "DPP" },
 ];
 
-/** GetchapterActivity — the 3-tab chapter screen (Classes | Notes | DPP). */
+/** Chapter screen with Classes / Notes / DPP tabs. */
 function ChapterInner() {
   const { chapterId } = useParams<{ chapterId: string }>();
   const params = useSearchParams();
