@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
+import { Failure } from "@/components/Failure";
 import { BookIcon, ChevronRight, PlayIcon } from "@/components/icons";
 import { useApi } from "@/components/useApi";
 import type { Topic } from "@/lib/types";
@@ -53,11 +54,23 @@ function ChapterInner() {
               <li key={i} className="skeleton h-14 rounded-xl" />
             ))}
           </ul>
+        ) : topics.error ? (
+          <Failure
+            result={{
+              ok: false,
+              status: topics.status ?? 0,
+              data: null,
+              message: topics.error,
+              upstream: topics.upstream ?? "live",
+            }}
+            title={`${kind === "class" ? "Classes" : kind === "notes" ? "Notes" : "DPP"} could not be loaded`}
+            onRetry={topics.reload}
+          />
         ) : (topics.data ?? []).length === 0 ? (
           <EmptyState
             icon={<BookIcon size={32} />}
-            title={`No ${kind === "class" ? "classes" : kind} yet`}
-            hint="Switch tabs or check back later."
+            title={`No ${kind === "class" ? "classes" : kind} in this chapter`}
+            hint="This chapter may not have any content yet."
           />
         ) : (
           <ul className="space-y-2">
