@@ -48,6 +48,7 @@ export async function GET(req: Request) {
   });
 
   const base = `${config.apiHost}${config.apiRoutes}`;
+  const clientLikeDeviceId = "a1b2c3d4e5f60718";
 
   // Walk the chain automatically so the probe works from a batch id alone:
   // first subject → first chapter → first topic.
@@ -135,15 +136,43 @@ export async function GET(req: Request) {
       (playback as any).drm = {
         sent: String(node.lessonUrl).slice(0, 80),
         variants: (await Promise.all(
-          ["", "/api/" + config.apiVersion, "/cw-"].map(async (pre) => {
-            const u = `${config.apiHost}${config.apiRoutes}${pre}/getVideoDetailsDrm`;
-            const r = await signedFetch(u, {
-              method: "POST",
+          [
+            { route: "(plain)", url: `${config.apiHost}${config.apiRoutes}/getVideoDetailsDrm`, headers },
+            {
+              route: "/api/" + config.apiVersion,
+              url: `${config.apiHost}${config.apiRoutes}/api/${config.apiVersion}/getVideoDetailsDrm`,
               headers,
+            },
+            {
+              route: "no-x-auth-key",
+              url: `${config.apiHost}${config.apiRoutes}/getVideoDetailsDrm`,
+              headers: Object.fromEntries(
+                Object.entries(headers).filter(([k]) => k.toLowerCase() !== "x-auth-key"),
+              ),
+            },
+            {
+              route: "device-id",
+              url: `${config.apiHost}${config.apiRoutes}/getVideoDetailsDrm`,
+              headers: {
+                ...Object.fromEntries(
+                  Object.entries(headers).filter(([k]) => k.toLowerCase() !== "x-auth-key"),
+                ),
+                "x-Client-Id": clientLikeDeviceId,
+              },
+            },
+            {
+              route: "cw-",
+              url: `${config.apiHost}${config.apiRoutes}/cw-getVideoDetailsDrm`,
+              headers,
+            },
+          ].map(async (v) => {
+            const r = await signedFetch(v.url, {
+              method: "POST",
+              headers: v.headers,
               body: { flag: "1", name: node.lessonUrl },
             }).catch(() => null as any);
             return {
-              route: pre || "(plain)",
+              route: v.route,
               status: r?.status ?? 0,
               success: r?.json?.success ?? null,
               hasLink: Boolean(r?.json?.data?.link),

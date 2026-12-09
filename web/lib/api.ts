@@ -2,6 +2,7 @@
  * Data layer. Live is the default; failures come back as `ok:false` with the real
  * message so the UI can show an error instead of fake data.
  */
+import { createHash } from "node:crypto";
 import { resolveConfig, demoEnabled } from "./config";
 import {
   BATCHES,
@@ -621,10 +622,32 @@ export async function resolvePlayback(
       ];
       let drm: { status: number; json: any } = { status: 0, json: null };
       const drmTries: Array<{ url: string; status: number; message: string | null }> = [];
+      // some accounts are refused while an empty X-Auth-Key rides along, so a
+      // retry without that header is tried too before giving up
+      // the app sends its android_id as x-Client-Id; a fixed label is rejected by
+      // some endpoints, so a stable 16-hex id derived from the token is tried too
+      const deviceId = createHash("md5")
+        .update(`cwsession:${videoId}`)
+        .digest("hex")
+        .slice(0, 16);
+      const withDevice = { ...headers, "x-Client-Id": deviceId };
+      const withoutKey = Object.fromEntries(
+        Object.entries(headers).filter(([k]) => k.toLowerCase() !== "x-auth-key"),
+      );
+      const attempts: Array<{ url: string; headers: Record<string, string>; label: string }> = [];
       for (const u of drmRoutes) {
-        const r = await signedFetch(u, { method: "POST", headers, body: { flag: "1", name: lessonUrl } });
+        attempts.push({ url: u, headers, label: "" });
+        attempts.push({ url: u, headers: withoutKey, label: " (no auth key)" });
+        attempts.push({ url: u, headers: withDevice, label: " (device id)" });
+      }
+      for (const a of attempts) {
+        const r = await signedFetch(a.url, {
+          method: "POST",
+          headers: a.headers,
+          body: { flag: "1", name: lessonUrl },
+        });
         drmTries.push({
-          url: u,
+          url: a.url + a.label,
           status: r.status,
           message: r.json?.message ?? r.json?.responseMessage ?? null,
         });
