@@ -38,7 +38,9 @@ export function Failure<T>({
               Failed
             </span>
             {title}
-            <span className="rounded bg-rose-600/15 px-1.5 py-0.5 font-mono text-[10px]">{d.code}</span>
+            <span className="rounded bg-rose-600/15 px-1.5 py-0.5 font-mono text-[10px]">
+              {result?.raw?.responseCode ? `${d.code} · ${result.raw.responseCode}` : d.code}
+            </span>
           </p>
           <p className="mt-1 text-[11px] leading-relaxed">{d.reason}</p>
           {!compact && d.fixes.length > 0 && (
