@@ -10,7 +10,7 @@
  */
 import { resolveConfig } from "@/lib/config";
 import { buildHeaders, signedFetch, cleanToken, tokenLooksTagged } from "@/lib/api-client";
-import { pickList } from "@/lib/api";
+import { pickList, pickObject } from "@/lib/api";
 import { sessionCtx, json } from "@/lib/server-ctx";
 
 export const maxDuration = 60;
@@ -75,8 +75,8 @@ export async function GET(req: Request) {
     { label: "topics(class)", url: `${base}/batch-topic/${batchId}`, query: { type: "class" }, keys: ["batch_topic", "topics"] },
     { label: "classes(topic)", url: `${base}/batch-detail/${batchId}`, query: { redirectBy: "mybatch", topicId, chapterId: chapterId || "0", pToken: "" }, keys: ["class_list", "classes"] },
     { label: "class-list", url: `${base}/class-list/${batchId}`, query: { subjectId, chapterId, pToken: "" }, keys: ["classList", "classes"] },
-    { label: "notes", url: `${base}/batch-notes/${batchId}`, query: { topicId, chapterId, type: "png" }, keys: ["notesList", "dppPdfList"] },
-    { label: "dpp", url: `${base}/batch-notes/${batchId}`, query: { topicId, chapterId, type: "dpp" }, keys: ["dppPdfList", "notesList"] },
+    { label: "notes", url: `${base}/batch-notes/${batchId}`, query: topicId ? { topicId } : { chapterId }, keys: ["notesDetails", "notesList"] },
+    { label: "dpp", url: `${base}/batch-notes/${batchId}`, query: { type: "dpppdf", subjectId, chapterId }, keys: ["notesList", "dppPdfList"] },
   ];
 
   const results = [];
@@ -103,8 +103,29 @@ export async function GET(req: Request) {
     });
   }
 
+  // one class through the call the player actually makes
+  const firstClass = pickList(
+    (results.find((r) => r.label === "class-list") as any)?.sample ?? {},
+    ["classList", "classes"],
+  )[0] as any;
+  let playback: Record<string, unknown> | null = null;
+  if (firstClass?.id) {
+    const detailUrl = `${base}/class-detail/${firstClass.id}`;
+    const det = await signedFetch(detailUrl, { headers, query: { batchId } }).catch(() => null as any);
+    const node = det?.json ? pickObject(det.json, ["class_detail", "classDetail"]) : null;
+    playback = {
+      url: detailUrl,
+      status: det?.status ?? 0,
+      lessonExt: node?.lessonExt ?? null,
+      lessonUrl: node?.lessonUrl ?? null,
+      playable: Boolean(node?.lessonUrl),
+      message: det?.json?.responseMessage ?? det?.json?.message ?? null,
+    };
+  }
+
   return json({
     ok: results.some((r) => r.rows > 0),
+    playback,
     signedIn: Boolean(ctx.token),
     token: ctx.token
       ? {
