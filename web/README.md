@@ -34,9 +34,10 @@ npm run build && npm start
 
 ## Signing in
 
-Nothing loads until you sign in. `/login` asks for your email and password (a
-16-character access key can be added under **Access key**), and every page and
-API route stays closed until the session cookie is set.
+Nothing loads until you sign in. `/login` asks for your **mobile number and
+password** (a 16-character access key can be added under **Access key**) — the
+same sign-in the mobile app uses, so the number goes in without +91. Every page
+and API route stays closed until the session cookie is set.
 
 **Remember this login** saves the credentials server-side so a returning visit
 can be restored with one tap. They are encrypted with AES-256-GCM before being

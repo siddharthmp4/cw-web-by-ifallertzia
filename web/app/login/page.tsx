@@ -8,8 +8,8 @@ import { CheckIcon, InfoIcon, KeyIcon, UserIcon } from "@/components/icons";
 
 /**
  * Sign-in screen. This is the landing page until a session exists — nothing else
- * loads before it. Email + password (or an existing token), with an option to
- * remember the login on the server.
+ * loads before it. The account number and password (or an existing token), with
+ * an option to remember the login on the server.
  */
 function LoginInner() {
   const router = useRouter();
@@ -18,7 +18,7 @@ function LoginInner() {
 
   const [mode, setMode] = useState<"password" | "authkey">("password");
   const [useToken, setUseToken] = useState(false);
-  const [email, setEmail] = useState("");
+  const [number, setNumber] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [authKey, setAuthKey] = useState("");
@@ -45,7 +45,11 @@ function LoginInner() {
       const res = await fetch("/api/cw/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(useToken ? { token, remember } : { email, password, remember }),
+        body: JSON.stringify(
+          useToken
+            ? { token, remember }
+            : { number: number.trim(), password, remember },
+        ),
       });
       const json = await res.json();
       if (json.ok) {
@@ -77,7 +81,7 @@ function LoginInner() {
       const res = await fetch("/api/cw/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume: true, email, remember: true }),
+        body: JSON.stringify({ resume: true, number: number.trim(), remember: true }),
       });
       const json = await res.json();
       if (json.ok) {
@@ -179,17 +183,18 @@ function LoginInner() {
               {!useToken ? (
                 <>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold" htmlFor="email">
-                      Email
+                    <label className="mb-1 block text-xs font-semibold" htmlFor="number">
+                      Number
                     </label>
                     <input
-                      id="email"
-                      type="text"
-                      autoComplete="username"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm outline-none focus:border-brand"
+                      id="number"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      value={number}
+                      onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
+                      placeholder="10-digit mobile number"
+                      className="w-full rounded-lg border border-line bg-canvas p-2.5 text-sm tracking-wide outline-none focus:border-brand"
                     />
                   </div>
                   <div>
@@ -235,7 +240,7 @@ function LoginInner() {
               </label>
 
               <button
-                disabled={busy || (useToken ? !token.trim() : !email.trim() || !password)}
+                disabled={busy || (useToken ? !token.trim() : number.trim().length < 10 || !password)}
                 className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {busy ? "Signing in…" : "Sign in"}
@@ -245,7 +250,7 @@ function LoginInner() {
                 onClick={() => setUseToken((v) => !v)}
                 className="w-full text-center text-[11px] font-medium text-brand"
               >
-                {useToken ? "Use email & password" : "Use a token instead"}
+                {useToken ? "Use number & password" : "Use a token instead"}
               </button>
             </form>
           ) : (
@@ -270,7 +275,7 @@ function LoginInner() {
                 {busy ? "Checking…" : "Save access key"}
               </button>
               <p className="text-[11px] text-muted">
-                Sign in with email and password first, then add the key if some content stays locked.
+                Sign in with your number and password first, then add the key if some content stays locked.
               </p>
             </form>
           )}
