@@ -50,14 +50,43 @@ const ctxHeaders = async (ctx: CallContext) => {
   };
 };
 
-/** free content uses the short route, paid adds `/api/{apiVersion}` */
+/**
+ * Content routes, exactly as the app builds them.
+ *
+ *   batch lists           apiHost + apiRoutes + /batches
+ *   free / paid content   apiHost + apiRoutes + /cw-batch-…   (free)
+ *                         apiHost + apiRoutes + /api/{ver}/batch-…   (paid)
+ *
+ * `paid` picks the branch the app picks from its stored subscription flag; the
+ * preview flag the pages pass is only a hint, so content that is free for this
+ * account still loads when the hint says otherwise.
+ */
 function contentUrl(
   config: { apiHost: string; apiRoutes: string; apiVersion: string },
   route: string,
   paid = false,
 ) {
   const base = `${config.apiHost}${config.apiRoutes}`;
-  return paid ? `${base}/api/${config.apiVersion}${route}` : `${base}${route}`;
+  if (!paid) return `${base}${route.startsWith("/cw-") ? route : `/cw-${route.slice(1)}`}`;
+  return `${base}/api/${config.apiVersion}${route}`;
+}
+
+/** Try the free (cw-) route first and fall back to the paid one, like the app. */
+async function tryContent<T>(
+  config: { apiHost: string; apiRoutes: string; apiVersion: string },
+  route: string,
+  paidHint: boolean,
+  send: (url: string) => Promise<{ status: number; json: any; text: string }>,
+) {
+  const order = paidHint ? [true, false] : [false, true];
+  let last: { status: number; json: any; text: string } = { status: 0, json: null, text: "" };
+  for (const paid of order) {
+    const res = await send(contentUrl(config, route, paid));
+    last = res;
+    const ok = res.status >= 200 && res.status < 400 && res.json && res.json?.success !== false;
+    if (ok) return res;
+  }
+  return last;
 }
 
 /** Run an API call. `demo` is only used when demo mode is switched on. */
@@ -171,10 +200,9 @@ export async function listSubjects(
   const batch = BATCHES.find((b) => String(b.id) === batchId) ?? BATCHES[0];
   return call(
     () =>
-      signedFetch(contentUrl(config, `/batch-subject/${batchId}`, paid), {
-        headers,
-        query: { type: "class", tab: "class" },
-      }),
+      tryContent(config, `/batch-subject/${batchId}`, paid, (url) =>
+        signedFetch(url, { headers, query: { type: "class", tab: "class" } }),
+      ),
     (json) => (json?.data?.subjectList ?? []) as Subject[],
     () => subjectsFor(batch),
   );
@@ -190,10 +218,9 @@ export async function listChapters(
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
-      signedFetch(contentUrl(config, `/batch-chapter/${batchId}`, paid), {
-        headers,
-        query: { type: "class", subjectId },
-      }),
+      tryContent(config, `/batch-chapter/${batchId}`, paid, (url) =>
+        signedFetch(url, { headers, query: { type: "class", subjectId } }),
+      ),
     (json) => (json?.data?.chapterList ?? []) as Chapter[],
     () => chaptersFor(batchId, subjectId),
   );
@@ -209,7 +236,9 @@ export async function listTopics(
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
-      signedFetch(contentUrl(config, `/batch-topic/${batchId}`, paid), { headers, query: { type: kind } }),
+      tryContent(config, `/batch-topic/${batchId}`, paid, (url) =>
+        signedFetch(url, { headers, query: { type: kind } }),
+      ),
     (json) => (json?.data?.batch_topic ?? []) as Topic[],
     () => topicsFor(kind, batchId),
   );
@@ -224,10 +253,12 @@ export async function listLectures(
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
-      signedFetch(contentUrl(config, `/batch-detail/${batchId}`, paid), {
-        headers,
-        query: { redirectBy: "mybatch", topicId, pToken: "", chapterId: "0" },
-      }),
+      tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
+        signedFetch(url, {
+          headers,
+          query: { redirectBy: "mybatch", topicId, pToken: "", chapterId: "0" },
+        }),
+      ),
     (json) => (json?.data?.class_list?.classes ?? []) as Lecture[],
     () => lecturesFor(batchId, topicId),
   );
@@ -239,12 +270,20 @@ export async function listNotes(
   topicId: string,
   ctx: CallContext = {},
   paid = false,
+  chapterId = "",
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
   return call(
     () =>
-      signedFetch(contentUrl(config, `/batch-notes/${batchId}`, paid), { headers, query: { topicId } }),
-    (json) => (json?.data?.notesDetails ?? []) as NoteDoc[],
+      tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
+        signedFetch(url, {
+          headers,
+          query: { topicId, chapterId, type: "png" },
+        }),
+      ),
+    // the service returns `notesList`; older builds used `notesDetails`
+    (json) =>
+      (json?.data?.notesList ?? json?.data?.notesDetails ?? []) as NoteDoc[],
     () => notesFor(batchId, topicId),
   );
 }
@@ -273,13 +312,22 @@ export async function resolvePlayback(
 
   return call(
     async () => {
-      // step 1 — class detail: /cw-batch-detail/{batch}?videoId= (free) or /class-detail/{vid} (paid)
-      const detail = usesPaid && batchId
-        ? await signedFetch(contentUrl(config, `/cw-batch-detail/${batchId}`, false), {
+      // step 1 — the app asks for the class detail two ways:
+      //   free → /cw-batch-detail/{batchId}?redirectBy=mybatch&pToken=&chapterId=0
+      //          (with ?videoId= when it has no chapter context)
+      //   paid → /api/{version}/class-detail/{videoId}
+      const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
+      const detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) => {
+        if (url.includes("/cw-")) {
+          return signedFetch(url, {
             headers,
-            query: { videoId },
-          })
-        : await signedFetch(contentUrl(config, `/class-detail/${videoId}`, usesPaid), { headers });
+            query: hasChapter
+              ? { redirectBy: "mybatch", topicId: String((lecture as any).topicId ?? ""), pToken: "", chapterId: String((lecture as any).chapterId) }
+              : { redirectBy: "mybatch", videoId, pToken: "", chapterId: "0" },
+          });
+        }
+        return signedFetch(`${url.replace(`/batch-detail/${batchId}`, `/class-detail/${videoId}`)}`, { headers });
+      });
 
       const detailNode =
         detail.json?.data?.class_detail ?? detail.json?.data?.classDetail ?? {};
@@ -316,7 +364,7 @@ export async function resolvePlayback(
         headers,
         body: { flag: "1", name: lessonUrl },
       });
-      const link: string = drm.json?.data?.link ?? "";
+      const link: string = drm.json?.data?.link ?? drm.json?.data?.class_url ?? "";
       const clearkeys: string = drm.json?.data?.clearkeys ?? "";
       return {
         status: 200,
@@ -326,6 +374,8 @@ export async function resolvePlayback(
             clearkeys,
             ext: link.includes(".m3u8") ? "hls" : "dash",
             message: drm.json?.message ?? drm.json?.responseMessage,
+            lessonExt,
+            resolved: Boolean(link),
           },
         },
       };
@@ -333,6 +383,13 @@ export async function resolvePlayback(
     (json) => {
       const d = json?.data ?? {};
       const url = String(d.link ?? "");
+      if (!url && d.ext !== "youtube") {
+        throw new Error(
+          `The lesson has no playable link yet (format: ${d.lessonExt ?? "unknown"}${
+            d.message ? `, API said: ${d.message}` : ""
+          }).`,
+        );
+      }
       const ext = d.ext ?? (url.includes(".m3u8") ? "hls" : "dash");
       return {
         kind: ext === "youtube" ? "youtube" : ext === "hls" ? "hls" : "dash",

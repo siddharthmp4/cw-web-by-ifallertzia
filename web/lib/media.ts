@@ -13,7 +13,15 @@ const PROXY_SUFFIX = [
   ".akamaized.net",
   ".googleusercontent.com",
 ];
-const DIRECT_HOSTS = ["test-streams.mux.dev", "dash.akamaized.net", "download.blender.org", "storage.googleapis.com"];
+const DIRECT_HOSTS = [
+  "test-streams.mux.dev",
+  "dash.akamaized.net",
+  "download.blender.org",
+  "storage.googleapis.com",
+  "edge.api.brightcove.com",
+];
+/** Everything that is not a known public host goes through the proxy. */
+const ALWAYS_PROXY = ["download", "pdf", "notes", "file"];
 
 export function mediaUrl(url: string): string {
   if (!url) return url;
@@ -26,7 +34,14 @@ export function mediaUrl(url: string): string {
   if (parsed.origin === (typeof window !== "undefined" ? window.location.origin : "")) return url;
   const host = parsed.hostname.toLowerCase();
   if (DIRECT_HOSTS.some((h) => host === h)) return url;
-  if (!parsed.protocol.startsWith("http") && !PROXY_SUFFIX.some((s) => host.endsWith(s))) return url;
+  // protected CDNs, and anything that looks like a document download
+  const looksLikeDocument = ALWAYS_PROXY.some(
+    (k) => parsed.pathname.toLowerCase().includes(k) || parsed.search.toLowerCase().includes(k),
+  );
+  if (looksLikeDocument || PROXY_SUFFIX.some((s) => host.endsWith(s))) {
+    return `/api/cw/file?u=${encodeURIComponent(url)}`;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return url;
   return `/api/cw/file?u=${encodeURIComponent(url)}`;
 }
 
