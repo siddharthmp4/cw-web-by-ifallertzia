@@ -222,7 +222,12 @@ async function call<T>(
   }
 }
 
-/** empty collection of the same shape, so the UI degrades cleanly on error */
+/**
+ * Empty value of the same shape, so a failed call hands the UI nothing to show.
+ * Arrays become [], paged objects lose their items, and a single object (a
+ * stream, a lecture) becomes undefined — a failure must never put a placeholder
+ * stream on screen.
+ */
 function emptyOf<T>(demo: () => T): T {
   try {
     const v = demo();
@@ -230,6 +235,7 @@ function emptyOf<T>(demo: () => T): T {
     if (v && typeof v === "object") {
       const obj = v as any;
       if (Array.isArray(obj.items)) return { ...obj, items: [], hasMore: false };
+      return undefined as unknown as T;
     }
     return v;
   } catch {

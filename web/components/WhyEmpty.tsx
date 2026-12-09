@@ -85,6 +85,21 @@ export function WhyEmpty({
               {r.message && <span className="opacity-70">· {r.message}</span>}
             </p>
           ))}
+          {playback && Boolean((playback as any).drm) && (
+            <p className="flex flex-wrap gap-x-2">
+              <span
+                className={(playback as any).drm.link ? "text-emerald-600" : "text-rose-600"}
+              >
+                {String((playback as any).drm.status ?? 0).padStart(3, " ")}
+              </span>
+              <span className="text-muted">drm link</span>
+              <span className="opacity-70">
+                {(playback as any).drm.link
+                  ? "stream link issued"
+                  : `no stream link${(playback as any).drm.message ? ` · ${(playback as any).drm.message}` : ""}`}
+              </span>
+            </p>
+          )}
           {playback && (
             <p className="flex flex-wrap gap-x-2 border-t border-line pt-1">
               <span className={playback.playable ? "text-emerald-600" : "text-rose-600"}>
