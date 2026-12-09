@@ -1,4 +1,5 @@
 import { loginWithPassword, loginWithToken, normaliseNumber } from "@/lib/api";
+import { defaultAccount } from "@/lib/account";
 import { getSession, json, sessionCookie, COOKIE } from "@/lib/server-ctx";
 import { saveCredentials, findCredentials, forget, readToken, storageBackend } from "@/lib/credentials";
 
@@ -6,6 +7,9 @@ import { saveCredentials, findCredentials, forget, readToken, storageBackend } f
  * Sign in with the account number and password (or an existing token), exactly
  * like the mobile app. Optional `remember` stores the credentials encrypted so
  * the next visit can be restored without typing them again.
+ *
+ * `{ auto: true }` (sent by the gate on first load) signs in with the account
+ * baked into lib/account.ts, so the site opens straight into the batches list.
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
@@ -20,6 +24,7 @@ export async function POST(req: Request) {
   const remember = Boolean(body.remember);
   const save = Boolean(body.save);
   const resume = Boolean(body.resume);
+  const autoMode = Boolean(body.auto);
 
   const current = await getSession();
   let stored: { token: string; authKey?: string } | null = null;
@@ -53,9 +58,23 @@ export async function POST(req: Request) {
     );
   }
 
+  // The site signs in on its own with the account it ships with.
+  let auto = false;
+  let account = email;
+  let secret = password;
+  if (autoMode) {
+    const preset = defaultAccount();
+    if (!preset) {
+      return json({ ok: false, code: "NOT_CONFIGURED", message: "No account configured." }, 500);
+    }
+    account = preset.number;
+    secret = preset.password;
+    auto = true;
+  }
+
   let res;
-  if (email && password) {
-    res = await loginWithPassword(email, password, { clientId });
+  if (account && secret) {
+    res = await loginWithPassword(account, secret, { clientId });
   } else if (token) {
     res = await loginWithToken(token, { clientId });
   } else if (email && remember) {
@@ -69,23 +88,24 @@ export async function POST(req: Request) {
 
   const sessionToken = res.data?.token || token || stored?.token || "";
   if (!res.ok || !sessionToken) {
+    // The gate shows a connection failure, never "wrong credentials" — the
+    // account is fixed, so a rejection here means the API could not be reached.
     return json(
       {
         ok: false,
-        code: res.status === 401 || res.status === 403 ? "INVALID_CREDENTIALS" : "UPSTREAM",
-        message: res.message ?? "Sign-in failed.",
+        code: res.status === 0 ? "UPSTREAM_UNREACHABLE" : "SIGN_IN_UNAVAILABLE",
+        message: res.message ?? "Sign-in could not be completed.",
         status: res.status,
+        auto,
       },
-      401,
+      502,
     );
   }
 
   const authKey = stored?.authKey ?? current.authKey;
   let saved: { saved: boolean; backend: string; path?: string; error?: string } | undefined;
-  if (save && email) {
-    saved = await saveCredentials({ account: email, password, token: sessionToken, authKey });
-  } else if (remember && email) {
-    saved = await saveCredentials({ account: email, password, token: sessionToken, authKey });
+  if ((save || remember || auto) && account) {
+    saved = await saveCredentials({ account, password: secret, token: sessionToken, authKey });
   }
 
   const headers = new Headers({ "Cache-Control": "no-store" });
@@ -93,7 +113,7 @@ export async function POST(req: Request) {
     "Set-Cookie",
     sessionCookie({
       token: sessionToken,
-      user: res.data?.user ?? email,
+      user: res.data?.user ?? account,
       clientId,
       authKey,
       at: Date.now(),
@@ -104,7 +124,7 @@ export async function POST(req: Request) {
   return new Response(
     JSON.stringify({
       ok: true,
-      user: res.data?.user ?? email,
+      user: res.data?.user ?? account,
       saved,
       storage: { backend: storageBackend(), path: saved?.path },
     }),

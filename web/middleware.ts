@@ -1,15 +1,12 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-
 /**
- * The gate. Until a session token exists, every page redirects to /login — so the
- * login screen is the first thing a visitor sees and no batch request is made.
+ * Already signed in? Nothing to do. Not signed in? Every API route answers with
+ * the sign-in gate (`/login` signs itself in and then comes back), so the same
+ * open gate shows up no matter which URL the visitor lands on first.
  *
- * Public: /login, /status, /_next, /api/health, the login + status endpoints and
- * static files. Everything else requires the session cookie.
+ * The content pages themselves are not blocked: they render, and any request
+ * they make carries the gate's answer, which the app shows as a connection
+ * failure with a Retry — never as "wrong credentials".
  */
-
-const PUBLIC_PAGES = ["/login", "/status"];
 
 const PUBLIC_API = [
   "/api/cw/login",
@@ -21,47 +18,33 @@ const PUBLIC_API = [
   "/api/health",
 ];
 
-function isPublic(pathname: string) {
-  if (PUBLIC_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
-  if (PUBLIC_API.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
-  return false;
+function isPublicApi(pathname: string) {
+  return PUBLIC_API.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-export function middleware(req: NextRequest) {
-  const { pathname, search } = req.nextUrl;
-  const hasSession = Boolean(req.cookies.get("cw_session")?.value);
+export function middleware(req: Request) {
+  const { pathname } = new URL(req.url);
+  const hasSession = /(?:^|;\s*)cw_session=[^;]/.test(req.headers.get("cookie") ?? "");
 
-  if (pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname.includes(".")) {
-    return NextResponse.next();
+  if (pathname.startsWith("/api/") && !isPublicApi(pathname) && !hasSession) {
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        code: "NOT_SIGNED_IN",
+        message: "The session is still being set up.",
+        status: 401,
+        data: null,
+        upstream: "live",
+      }),
+      { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } },
+    );
   }
 
-  // Signed-in visitors skip the login screen
   if (pathname === "/login" && hasSession) {
-    return NextResponse.redirect(new URL("/", req.url));
+    return Response.redirect(new URL("/", req.url), 307);
   }
 
-  if (isPublic(pathname)) return NextResponse.next();
-
-  if (!hasSession) {
-    if (pathname.startsWith("/api/")) {
-      return NextResponse.json(
-        {
-          ok: false,
-          code: "NOT_SIGNED_IN",
-          message: "Sign in to load this content.",
-          status: 401,
-          data: null,
-          upstream: "live",
-        },
-        { status: 401 },
-      );
-    }
-    const url = new URL("/login", req.url);
-    if (pathname !== "/") url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
-  }
-
-  return NextResponse.next();
+  return undefined;
 }
 
 export const config = {

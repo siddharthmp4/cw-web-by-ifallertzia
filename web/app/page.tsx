@@ -18,6 +18,7 @@ import {
 import { Header, PageContainer, EmptyState } from "@/components/Shell";
 import { Failure } from "@/components/Failure";
 import { useApi } from "@/components/useApi";
+import { useSession } from "@/components/useSession";
 import { getFavourites, getHistory, getDownloads, subscribe, getRecentSearches } from "@/lib/store";
 import { encodeLecture } from "@/lib/enc";
 import type { Batch, HistoryEntry } from "@/lib/types";
@@ -33,7 +34,11 @@ const TABS: Array<{ id: Tab; label: string }> = [
 export default function HomePage() {
   const [tab, setTab] = useState<Tab>("home");
   const [q, setQ] = useState("");
-  const batches = useApi<{ items: Batch[]; hasMore: boolean }>(`/api/cw/batches?page=1&limit=50`);
+  // the home page carries the gate: it signs the visitor in before asking for data
+  const session = useSession();
+  const batches = useApi<{ items: Batch[]; hasMore: boolean }>(
+    session.state === "active" ? `/api/cw/batches?page=1&limit=50` : null,
+  );
   const config = useApi<any>(`/api/cw/config`);
   const [stats, setStats] = useState({ fav: 0, history: 0, downloads: 0 });
   const [recent, setRecent] = useState<string[]>([]);
@@ -207,12 +212,21 @@ export default function HomePage() {
           </div>
         </div>
 
-        {batches.error && !batches.loading && (
+        {(session.state === "unavailable" || (batches.error && !batches.loading)) && (
           <div className="mb-3">
             <Failure
-              result={{ ok: false, status: batches.status ?? 0, data: null, message: batches.error, upstream: batches.upstream ?? "live" }}
-              title="Batches failed to load"
-              onRetry={batches.reload}
+              result={{
+                ok: false,
+                status: batches.status ?? 0,
+                data: null,
+                message: batches.error ?? "The API could not be reached. Check the connection test for the failing step.",
+                upstream: batches.upstream ?? "live",
+              }}
+              title="Batches could not be loaded"
+              onRetry={() => {
+                session.retry();
+                batches.reload();
+              }}
             />
           </div>
         )}
@@ -236,12 +250,12 @@ export default function HomePage() {
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {batches.loading
+          {batches.loading || session.state === "checking"
             ? Array.from({ length: 6 }).map((_, i) => <BatchCardSkeleton key={i} />)
             : filtered.map((b) => <BatchCard key={b.id} batch={b} />)}
         </div>
 
-        {!batches.loading && filtered.length === 0 && (
+        {session.state === "active" && !batches.loading && filtered.length === 0 && (
           <EmptyState
             icon={<BookIcon size={34} />}
             title="No batches found"
