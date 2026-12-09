@@ -15,6 +15,7 @@ const PUBLIC_API = [
   "/api/cw/config",
   "/api/cw/storage",
   "/api/cw/users",
+  "/api/cw/diag",
   "/api/health",
 ];
 
