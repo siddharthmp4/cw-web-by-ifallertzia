@@ -345,33 +345,87 @@ export async function resolvePlayback(
 /* ── auth ────────────────────────────────────────────────────────────────── */
 export interface SessionResult {
   token: string;
+  /** the mobile number / account the session belongs to */
   user?: string;
 }
 
-/** Email/password sign-in. */
+/** Strip spaces, dashes and a leading +91 to leave the bare 10-digit number. */
+export function normaliseNumber(input: string) {
+  const digits = String(input ?? "").replace(/\D/g, "");
+  if (digits.length > 10 && digits.startsWith("91")) return digits.slice(-10);
+  if (digits.length > 10) return digits.slice(-10);
+  return digits;
+}
+
+/**
+ * Number + password sign-in — the same call the mobile app makes.
+ *
+ *   POST {apiHost}/api/{apiVersion}/login-other
+ *   { number, password, webLogin: true, deviceIMEI, deviceType, deviceModel,
+ *     deviceVersion, deviceToken }
+ *
+ * Upstream answers with `{ data: { token } }`; a rejection carries
+ * `responseMessage` (or `message`), which is what the user is shown.
+ */
 export async function loginWithPassword(
-  email: string,
+  number: string,
   password: string,
   ctx: CallContext = {},
 ): Promise<ApiResult<SessionResult>> {
+  const account = normaliseNumber(number);
   const { config, headers } = await ctxHeaders(ctx);
+
+  if (account.length < 10) {
+    return {
+      ok: false,
+      status: 400,
+      data: { token: "", user: account },
+      message: "Enter your number without +91 (10 digits).",
+      upstream: "live",
+    };
+  }
+
   const extra = {
+    webLogin: true,
     deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
     deviceType: "android",
     deviceModel: "web",
     deviceVersion: "1",
     deviceToken: ctx.clientId ?? "cwbyifallertzia",
   };
-  return call(
-    () =>
-      signedFetch(`${config.apiHost}/api/${config.apiVersion}/login-other`, {
-        method: "POST",
-        headers,
-        body: { email, password, ...extra },
-      }),
-    (json) => ({ token: json?.data?.token ?? "", user: json?.data?.email ?? email }),
-    () => ({ token: "demo-token", user: email }),
-  );
+
+  try {
+    const res = await signedFetch(`${config.apiHost}/api/${config.apiVersion}/login-other`, {
+      method: "POST",
+      headers,
+      body: { number: account, password, ...extra },
+    });
+    const json = res.json;
+    const data = json?.data;
+    const token = data?.token ?? json?.token ?? "";
+    const user = data?.number ?? data?.email ?? data?.userid ?? account;
+    if (token) {
+      return { ok: true, status: res.status, data: { token, user }, upstream: "live" };
+    }
+    return {
+      ok: false,
+      status: res.status >= 400 ? res.status : 401,
+      data: { token: "", user: account },
+      message:
+        json?.responseMessage ||
+        json?.message ||
+        `Sign-in was rejected (${res.status}). Check the number and password.`,
+      upstream: "live",
+    };
+  } catch (e: any) {
+    return {
+      ok: false,
+      status: 0,
+      data: { token: "", user: account },
+      message: e?.message ?? "network error",
+      upstream: "live",
+    };
+  }
 }
 
 /** Validate an existing token. */
@@ -379,7 +433,7 @@ export async function loginWithToken(token: string, ctx: CallContext = {}): Prom
   const { config, headers } = await ctxHeaders({ ...ctx, token });
   return call(
     () => signedFetch(contentUrl(config, "/login-token"), { headers }),
-    (json) => ({ token: json?.data?.token ?? token }),
+    (json) => ({ token: json?.data?.token ?? token, user: json?.data?.number ?? json?.data?.email }),
     () => ({ token }),
   );
 }

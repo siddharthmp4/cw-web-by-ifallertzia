@@ -1,16 +1,20 @@
-import { loginWithPassword, loginWithToken } from "@/lib/api";
+import { loginWithPassword, loginWithToken, normaliseNumber } from "@/lib/api";
 import { getSession, json, sessionCookie, COOKIE } from "@/lib/server-ctx";
 import { saveCredentials, findCredentials, forget, readToken, storageBackend } from "@/lib/credentials";
 
 /**
- * Sign in with email + password, or with an existing token.
- * Optional `remember` stores the credentials encrypted so the next visit can be
- * restored without typing them again.
+ * Sign in with the account number and password (or an existing token), exactly
+ * like the mobile app. Optional `remember` stores the credentials encrypted so
+ * the next visit can be restored without typing them again.
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const clientId = String(body.clientId ?? "cwbyifallertzia");
-  const email = String(body.email ?? "").trim();
+  // the app signs in with a mobile number; `email` is still accepted as an alias
+  const rawAccount = String(body.number ?? body.email ?? "").trim();
+  const isNumber = /^[\d\s+()-]+$/.test(rawAccount);
+  const number = isNumber ? normaliseNumber(rawAccount) : rawAccount;
+  const email = number;
   const password = String(body.password ?? "");
   const token = String(body.token ?? "").trim();
   const remember = Boolean(body.remember);
@@ -60,7 +64,7 @@ export async function POST(req: Request) {
     if (!stored) return json({ ok: false, code: "BAD_CREDENTIALS", message: "Saved credentials did not match." }, 401);
     res = await loginWithToken(stored.token, { clientId });
   } else {
-    return json({ ok: false, code: "MISSING_FIELDS", message: "Email and password are required." }, 400);
+    return json({ ok: false, code: "MISSING_FIELDS", message: "Number and password are required." }, 400);
   }
 
   const sessionToken = res.data?.token || token || stored?.token || "";
@@ -79,9 +83,9 @@ export async function POST(req: Request) {
   const authKey = stored?.authKey ?? current.authKey;
   let saved: { saved: boolean; backend: string; path?: string; error?: string } | undefined;
   if (save && email) {
-    saved = await saveCredentials({ email, password, token: sessionToken, authKey });
+    saved = await saveCredentials({ account: email, password, token: sessionToken, authKey });
   } else if (remember && email) {
-    saved = await saveCredentials({ email, password, token: sessionToken, authKey });
+    saved = await saveCredentials({ account: email, password, token: sessionToken, authKey });
   }
 
   const headers = new Headers({ "Cache-Control": "no-store" });

@@ -22,7 +22,8 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEq
 
 export interface CredentialRecord {
   id: string;
-  email: string;
+  /** mobile number the account signs in with */
+  account: string;
   passwordEnc: string;
   token: string;
   authKey?: string;
@@ -95,6 +96,8 @@ async function readStore(): Promise<StoreFile> {
     const raw = await readFile(storagePath(), "utf8");
     const parsed = JSON.parse(raw) as StoreFile;
     if (!Array.isArray(parsed?.records)) return { version: 1, records: [] };
+    // records written before the move to numbers carried `email`
+    parsed.records = parsed.records.map((r: any) => ({ ...r, account: r.account ?? r.email ?? "" }));
     return parsed;
   } catch {
     return { version: 1, records: [] };
@@ -128,7 +131,8 @@ async function sb(pathname: string, init: RequestInit = {}) {
 /* ── public API ─────────────────────────────────────────────────────────── */
 
 export async function saveCredentials(input: {
-  email: string;
+  /** mobile number (or email) of the account */
+  account: string;
   password?: string;
   token: string;
   authKey?: string;
@@ -137,10 +141,10 @@ export async function saveCredentials(input: {
   try {
     if (storageBackend() === "supabase") {
       const existing = await sb(
-        `${TABLE}?select=id,created_at&email=eq.${encodeURIComponent(input.email)}&limit=1`,
+        `${TABLE}?select=id,created_at&account=eq.${encodeURIComponent(input.account)}&limit=1`,
       );
       const row = {
-        email: input.email,
+        account: input.account,
         password_enc: input.password ? encrypt(input.password) : "",
         token: input.token,
         auth_key: input.authKey ?? "",
@@ -158,10 +162,10 @@ export async function saveCredentials(input: {
     }
 
     const store = await readStore();
-    const idx = store.records.findIndex((r) => r.email.toLowerCase() === input.email.toLowerCase());
+    const idx = store.records.findIndex((r) => r.account === input.account);
     const record: CredentialRecord = {
       id: idx >= 0 ? store.records[idx].id : randomBytes(8).toString("hex"),
-      email: input.email,
+      account: input.account,
       passwordEnc: input.password ? encrypt(input.password) : idx >= 0 ? store.records[idx].passwordEnc : "",
       token: input.token,
       authKey: input.authKey ?? (idx >= 0 ? store.records[idx].authKey : undefined),
@@ -178,13 +182,13 @@ export async function saveCredentials(input: {
 }
 
 export async function findCredentials(
-  email: string,
+  account: string,
   password: string,
 ): Promise<{ token: string; authKey?: string } | null> {
   try {
     if (storageBackend() === "supabase") {
       const rows = await sb(
-        `${TABLE}?select=*&email=eq.${encodeURIComponent(email)}&limit=1`,
+        `${TABLE}?select=*&account=eq.${encodeURIComponent(account)}&limit=1`,
       );
       const row = Array.isArray(rows) ? rows[0] : null;
       if (!row) return null;
@@ -193,7 +197,7 @@ export async function findCredentials(
       return { token: row.token, authKey: row.auth_key || undefined };
     }
     const store = await readStore();
-    const rec = store.records.find((r) => r.email.toLowerCase() === email.toLowerCase());
+    const rec = store.records.find((r) => r.account === account);
     if (!rec) return null;
     const stored = decrypt(rec.passwordEnc);
     if (!stored || !safeEqual(stored, password)) return null;
@@ -203,10 +207,10 @@ export async function findCredentials(
   }
 }
 
-export async function readToken(email?: string): Promise<string | null> {
+export async function readToken(account?: string): Promise<string | null> {
   try {
     if (storageBackend() === "supabase") {
-      const q = email ? `&email=eq.${encodeURIComponent(email)}` : "";
+      const q = account ? `&account=eq.${encodeURIComponent(account)}` : "";
       const rows = await sb(`${TABLE}?select=token&limit=1${q}`);
       return Array.isArray(rows) && rows[0]?.token ? rows[0].token : null;
     }
@@ -217,14 +221,14 @@ export async function readToken(email?: string): Promise<string | null> {
   }
 }
 
-export async function forget(email: string) {
+export async function forget(account: string) {
   try {
     if (storageBackend() === "supabase") {
-      await sb(`${TABLE}?email=eq.${encodeURIComponent(email)}`, { method: "DELETE" });
+      await sb(`${TABLE}?account=eq.${encodeURIComponent(account)}`, { method: "DELETE" });
       return;
     }
     const store = await readStore();
-    store.records = store.records.filter((r) => r.email.toLowerCase() !== email.toLowerCase());
+    store.records = store.records.filter((r) => r.account !== account);
     await writeStore(store);
   } catch {
     /* ignore */
