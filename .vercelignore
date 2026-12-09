@@ -1,0 +1,14 @@
+# Only the app in `web/` is needed.
+/smali
+/sources
+/resources
+/jadx-report.json
+/ANDROID-RECONSTRUCTION.txt
+
+# build leftovers
+**/node_modules
+**/.next
+**/out
+**/.turbo
+**/*.tsbuildinfo
+**/*.log

@@ -1,0 +1,396 @@
+/**
+ * Data layer. Live is the default; failures come back as `ok:false` with the real
+ * message so the UI can show an error instead of fake data.
+ */
+import { resolveConfig, demoEnabled } from "./config";
+import {
+  BATCHES,
+  chaptersFor,
+  lecturesFor,
+  notesFor,
+  subjectsFor,
+  topicsFor,
+  DEMO_STREAMS,
+} from "./demo-data";
+import { buildHeaders, signedFetch, BRIGHTCOVE_ACCOUNT } from "./api-client";
+import type {
+  ApiResult,
+  Batch,
+  Chapter,
+  Lecture,
+  NoteDoc,
+  Paged,
+  PlaybackSource,
+  Subject,
+  Topic,
+} from "./types";
+
+export interface CallContext {
+  clientId?: string;
+  token?: string;
+  authKey?: string;
+  /** signed-in user's email/username, kept for the session banner */
+  user?: string;
+}
+
+const ctxHeaders = async (ctx: CallContext) => {
+  const { config } = await resolveConfig();
+  return {
+    config,
+    headers: await buildHeaders({
+      clientId: ctx.clientId ?? "cwbyifallertzia",
+      token: ctx.token,
+      appVer: config.appVer,
+      cwkey: config.cwkey,
+      authKey: ctx.authKey,
+      secret: config.secret,
+    }),
+  };
+};
+
+/** free content uses the short route, paid adds `/api/{apiVersion}` */
+function contentUrl(
+  config: { apiHost: string; apiRoutes: string; apiVersion: string },
+  route: string,
+  paid = false,
+) {
+  const base = `${config.apiHost}${config.apiRoutes}`;
+  return paid ? `${base}/api/${config.apiVersion}${route}` : `${base}${route}`;
+}
+
+/** Run an API call. `demo` is only used when demo mode is switched on. */
+async function call<T>(
+  fn: () => Promise<{ status: number; json: any }>,
+  shape: (json: any) => T,
+  demo: () => T,
+): Promise<ApiResult<T>> {
+  if (demoEnabled()) {
+    return { ok: true, status: 200, data: demo(), message: "demo mode (CW_DEMO=1)", upstream: "demo" };
+  }
+  try {
+    const { status, json } = await fn();
+    if (json && status >= 200 && status < 400) {
+      return { ok: true, status, data: shape(json), upstream: "live" };
+    }
+    return {
+      ok: false,
+      status,
+      data: emptyOf(demo),
+      message: json?.message ?? json?.responseMessage ?? `upstream returned ${status}`,
+      upstream: "live",
+    };
+  } catch (e: any) {
+    return {
+      ok: false,
+      status: 0,
+      data: emptyOf(demo),
+      message: e?.message ?? "network error",
+      upstream: "live",
+    };
+  }
+}
+
+/** empty collection of the same shape, so the UI degrades cleanly on error */
+function emptyOf<T>(demo: () => T): T {
+  try {
+    const v = demo();
+    if (Array.isArray(v)) return [] as unknown as T;
+    if (v && typeof v === "object") {
+      const obj = v as any;
+      if (Array.isArray(obj.items)) return { ...obj, items: [], hasMore: false };
+    }
+    return v;
+  } catch {
+    return undefined as unknown as T;
+  }
+}
+
+/* ── 5. batches feed ─────────────────────────────────────────────────────── */
+export async function listBatches(page = 1, limit = 20, ctx: CallContext = {}): Promise<ApiResult<Paged<Batch>>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const demo = (): Paged<Batch> => {
+    const start = (page - 1) * limit;
+    return {
+      items: BATCHES.slice(start, start + limit),
+      page,
+      limit,
+      hasMore: start + limit < BATCHES.length,
+    };
+  };
+  return call(
+    () => signedFetch(contentUrl(config, "/batches"), { headers, query: { page, limit } }),
+    (json) => {
+      const arr: Batch[] = json?.data ?? [];
+      return { items: arr, page, limit, hasMore: arr.length >= limit };
+    },
+    demo,
+  );
+}
+
+/* ── 6. search (min 3 chars, like C0270) ─────────────────────────────────── */
+export async function searchBatches(q: string, ctx: CallContext = {}): Promise<ApiResult<Batch[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const term = q.trim().toLowerCase();
+  const demo = () =>
+    term.length < 3
+      ? []
+      : BATCHES.filter(
+          (b) =>
+            b.batchName.toLowerCase().includes(term) ||
+            String(b.instructorName ?? "").toLowerCase().includes(term) ||
+            String(b.id).includes(term),
+        );
+  return call(
+    () => signedFetch(contentUrl(config, "/batches/search"), { headers, query: { search: q.trim() } }),
+    (json) => (json?.data ?? []) as Batch[],
+    demo,
+  );
+}
+
+export async function getBatch(id: string, ctx: CallContext = {}): Promise<ApiResult<Batch | null>> {
+  const demo = () => BATCHES.find((b) => String(b.id) === id) ?? null;
+  const list = await listBatches(1, 100, ctx);
+  const found = list.data?.items?.find((b) => String(b.id) === id) ?? null;
+  return { ...list, data: found ?? (demoEnabled() ? demo() : null) };
+}
+
+/* ── 7. subjects ─────────────────────────────────────────────────────────── */
+export async function listSubjects(
+  batchId: string,
+  ctx: CallContext = {},
+  paid = false,
+): Promise<ApiResult<Subject[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const batch = BATCHES.find((b) => String(b.id) === batchId) ?? BATCHES[0];
+  return call(
+    () =>
+      signedFetch(contentUrl(config, `/batch-subject/${batchId}`, paid), {
+        headers,
+        query: { type: "class", tab: "class" },
+      }),
+    (json) => (json?.data?.subjectList ?? []) as Subject[],
+    () => subjectsFor(batch),
+  );
+}
+
+/* ── 8. chapters ─────────────────────────────────────────────────────────── */
+export async function listChapters(
+  batchId: string,
+  subjectId: string,
+  ctx: CallContext = {},
+  paid = false,
+): Promise<ApiResult<Chapter[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  return call(
+    () =>
+      signedFetch(contentUrl(config, `/batch-chapter/${batchId}`, paid), {
+        headers,
+        query: { type: "class", subjectId },
+      }),
+    (json) => (json?.data?.chapterList ?? []) as Chapter[],
+    () => chaptersFor(batchId, subjectId),
+  );
+}
+
+/* ── 9 + 10. topics → classes ────────────────────────────────────────────── */
+export async function listTopics(
+  batchId: string,
+  kind: "class" | "notes" | "dpp",
+  ctx: CallContext = {},
+  paid = false,
+): Promise<ApiResult<Topic[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  return call(
+    () =>
+      signedFetch(contentUrl(config, `/batch-topic/${batchId}`, paid), { headers, query: { type: kind } }),
+    (json) => (json?.data?.batch_topic ?? []) as Topic[],
+    () => topicsFor(kind, batchId),
+  );
+}
+
+export async function listLectures(
+  batchId: string,
+  topicId: string,
+  ctx: CallContext = {},
+  paid = false,
+): Promise<ApiResult<Lecture[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  return call(
+    () =>
+      signedFetch(contentUrl(config, `/batch-detail/${batchId}`, paid), {
+        headers,
+        query: { redirectBy: "mybatch", topicId, pToken: "", chapterId: "0" },
+      }),
+    (json) => (json?.data?.class_list?.classes ?? []) as Lecture[],
+    () => lecturesFor(batchId, topicId),
+  );
+}
+
+/* ── 13. notes ───────────────────────────────────────────────────────────── */
+export async function listNotes(
+  batchId: string,
+  topicId: string,
+  ctx: CallContext = {},
+  paid = false,
+): Promise<ApiResult<NoteDoc[]>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  return call(
+    () =>
+      signedFetch(contentUrl(config, `/batch-notes/${batchId}`, paid), { headers, query: { topicId } }),
+    (json) => (json?.data?.notesDetails ?? []) as NoteDoc[],
+    () => notesFor(batchId, topicId),
+  );
+}
+
+/* ── 14. class detail → playback ─────────────────────────────────────────── */
+export async function resolvePlayback(
+  lecture: Lecture,
+  batchId: string,
+  ctx: CallContext = {},
+): Promise<ApiResult<PlaybackSource>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const title = String(lecture.lessonName ?? "Lecture");
+  const poster = String(lecture.posterUrl ?? "");
+
+  const videoId = String(lecture.id ?? "");
+  const usesPaid = String(lecture.isPaid ?? "0") !== "0";
+
+  const demoSource = (): PlaybackSource => ({
+    kind: "hls",
+    url: DEMO_STREAMS.hls.url,
+    mimeType: "application/x-mpegURL",
+    downloadUrl: DEMO_STREAMS.file.url,
+    title: `${title} · demo`,
+    poster,
+  });
+
+  return call(
+    async () => {
+      // step 1 — class detail: /cw-batch-detail/{batch}?videoId= (free) or /class-detail/{vid} (paid)
+      const detail = usesPaid && batchId
+        ? await signedFetch(contentUrl(config, `/cw-batch-detail/${batchId}`, false), {
+            headers,
+            query: { videoId },
+          })
+        : await signedFetch(contentUrl(config, `/class-detail/${videoId}`, usesPaid), { headers });
+
+      const detailNode =
+        detail.json?.data?.class_detail ?? detail.json?.data?.classDetail ?? {};
+      const lessonExt: string = detailNode.lessonExt ?? String(lecture.lessonExt ?? "vdocrypt");
+      const lessonUrl: string = detailNode.lessonUrl ?? "";
+
+      // YouTube-hosted lesson
+      if (lessonExt === "youtube") {
+        const id = String(lessonUrl).split("/").filter(Boolean).pop() ?? lessonUrl;
+        return { status: 200, json: { data: { link: `https://www.youtube.com/embed/${id}`, ext: "youtube" } } };
+      }
+
+      // Brightcove live class → /livestreamToken → master.m3u8?bcov_auth=
+      if (lessonExt === "brightcove") {
+        const tok = await signedFetch(contentUrl(config, "/livestreamToken"), {
+          headers,
+          query: { type: "brightcove", vid: videoId, module: "batch" },
+        });
+        const token = tok.json?.data?.token ?? "";
+        return {
+          status: 200,
+          json: {
+            data: {
+              link: `https://edge.api.brightcove.com/playback/v1/accounts/${BRIGHTCOVE_ACCOUNT}/videos/${videoId}/master.m3u8?bcov_auth=${token}`,
+              ext: "hls",
+            },
+          },
+        };
+      }
+
+      // vdocrypt → POST /getVideoDetailsDrm { flag:"1", name: lessonUrl }
+      const drm = await signedFetch(contentUrl(config, "/getVideoDetailsDrm"), {
+        method: "POST",
+        headers,
+        body: { flag: "1", name: lessonUrl },
+      });
+      const link: string = drm.json?.data?.link ?? "";
+      const clearkeys: string = drm.json?.data?.clearkeys ?? "";
+      return {
+        status: 200,
+        json: {
+          data: {
+            link,
+            clearkeys,
+            ext: link.includes(".m3u8") ? "hls" : "dash",
+            message: drm.json?.message ?? drm.json?.responseMessage,
+          },
+        },
+      };
+    },
+    (json) => {
+      const d = json?.data ?? {};
+      const url = String(d.link ?? "");
+      const ext = d.ext ?? (url.includes(".m3u8") ? "hls" : "dash");
+      return {
+        kind: ext === "youtube" ? "youtube" : ext === "hls" ? "hls" : "dash",
+        url,
+        clearKeys: d.clearkeys || undefined,
+        licenseUrl: d.clearkeys ? undefined : url || undefined,
+        mimeType: ext === "hls" ? "application/x-mpegURL" : "application/dash+xml",
+        downloadUrl: url || undefined,
+        title,
+        poster,
+      } satisfies PlaybackSource;
+    },
+    demoSource,
+  );
+}
+
+/* ── auth ────────────────────────────────────────────────────────────────── */
+export interface SessionResult {
+  token: string;
+  user?: string;
+}
+
+/** Email/password sign-in. */
+export async function loginWithPassword(
+  email: string,
+  password: string,
+  ctx: CallContext = {},
+): Promise<ApiResult<SessionResult>> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const extra = {
+    deviceIMEI: ctx.clientId ?? "cwbyifallertzia",
+    deviceType: "android",
+    deviceModel: "web",
+    deviceVersion: "1",
+    deviceToken: ctx.clientId ?? "cwbyifallertzia",
+  };
+  return call(
+    () =>
+      signedFetch(`${config.apiHost}/api/${config.apiVersion}/login-other`, {
+        method: "POST",
+        headers,
+        body: { email, password, ...extra },
+      }),
+    (json) => ({ token: json?.data?.token ?? "", user: json?.data?.email ?? email }),
+    () => ({ token: "demo-token", user: email }),
+  );
+}
+
+/** Validate an existing token. */
+export async function loginWithToken(token: string, ctx: CallContext = {}): Promise<ApiResult<SessionResult>> {
+  const { config, headers } = await ctxHeaders({ ...ctx, token });
+  return call(
+    () => signedFetch(contentUrl(config, "/login-token"), { headers }),
+    (json) => ({ token: json?.data?.token ?? token }),
+    () => ({ token }),
+  );
+}
+
+export async function verifyAuthKey(authKey: string, ctx: CallContext = {}): Promise<ApiResult<{ valid: boolean }>> {
+  const { config, headers } = await ctxHeaders({ ...ctx, authKey });
+  return call(
+    () => signedFetch(`${config.apiHost}${config.genRoutes}/verify`, { headers }),
+    (json) => ({ valid: Boolean(json?.success ?? true) }),
+    () => ({ valid: authKey.trim().length === 16 }),
+  );
+}
+
+export { resolveConfig };
