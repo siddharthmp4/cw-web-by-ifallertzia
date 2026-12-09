@@ -1,0 +1,94 @@
+/**
+ * Shows what the service actually answers for a batch, so a screen that comes
+ * back empty can be diagnosed from the deployment instead of guessed at.
+ *
+ *   /api/cw/probe?batchId=…&subjectId=…&chapterId=…&topicId=…
+ *
+ * For every request it reports the URL, status, whether it parsed, the keys it
+ * found, and how many rows the list-picker recovered. Truncated responses are
+ * cut to keep the answer readable.
+ */
+import { resolveConfig } from "@/lib/config";
+import { buildHeaders, signedFetch } from "@/lib/api-client";
+import { pickList } from "@/lib/api";
+import { sessionCtx, json } from "@/lib/server-ctx";
+
+export const maxDuration = 60;
+
+const trim = (v: any, depth = 0): any => {
+  if (depth > 3) return "…";
+  if (Array.isArray(v)) return v.slice(0, 2).map((x) => trim(x, depth + 1));
+  if (v && typeof v === "object") {
+    const out: any = {};
+    for (const [k, val] of Object.entries(v).slice(0, 25)) out[k] = trim(val, depth + 1);
+    return out;
+  }
+  if (typeof v === "string" && v.length > 120) return `${v.slice(0, 120)}…`;
+  return v;
+};
+
+export async function GET(req: Request) {
+  const sp = new URL(req.url).searchParams;
+  const batchId = sp.get("batchId") ?? "";
+  if (!batchId) return json({ ok: false, message: "batchId is required" }, 400);
+
+  const chapterId = sp.get("chapterId") ?? "";
+  const subjectId = sp.get("subjectId") ?? "";
+  const topicId = sp.get("topicId") ?? "";
+
+  const ctx = await sessionCtx();
+  const { config } = await resolveConfig();
+  const headers = await buildHeaders({
+    clientId: ctx.clientId || "cwbyifallertzia",
+    token: ctx.token,
+    appVer: config.appVer,
+    cwkey: config.cwkey,
+    authKey: ctx.authKey,
+    secret: config.secret,
+  });
+
+  const base = `${config.apiHost}${config.apiRoutes}`;
+  const calls: Array<{ label: string; url: string; query?: Record<string, string>; keys: string[] }> = [
+    { label: "subjects", url: `${base}/batch-subject/${batchId}`, query: { type: "class", tab: "class" }, keys: ["subjectList", "subjects"] },
+    { label: "chapters", url: `${base}/batch-chapter/${batchId}`, query: { type: "class", subjectId }, keys: ["chapterList", "chapters"] },
+    { label: "topics(class)", url: `${base}/batch-topic/${batchId}`, query: { type: "class" }, keys: ["batch_topic", "topics"] },
+    { label: "classes(topic)", url: `${base}/batch-detail/${batchId}`, query: { redirectBy: "mybatch", topicId, chapterId: chapterId || "0", pToken: "" }, keys: ["class_list", "classes"] },
+    { label: "class-list", url: `${base}/class-list/${batchId}`, query: { subjectId, chapterId, pToken: "" }, keys: ["classList", "classes"] },
+    { label: "notes", url: `${base}/batch-notes/${batchId}`, query: { topicId, chapterId, type: "png" }, keys: ["notesList", "dppPdfList"] },
+    { label: "dpp", url: `${base}/batch-notes/${batchId}`, query: { topicId, chapterId, type: "dpp" }, keys: ["dppPdfList", "notesList"] },
+  ];
+
+  const results = [];
+  for (const c of calls) {
+    const res = await signedFetch(c.url, { headers, query: c.query }).catch((e: any) => ({
+      status: 0,
+      json: null,
+      text: String(e?.message ?? e),
+    }));
+    const json2 = res.json;
+    results.push({
+      label: c.label,
+      url: c.url,
+      query: c.query,
+      status: res.status,
+      success: (json2 as any)?.success ?? null,
+      responseCode: (json2 as any)?.responseCode ?? null,
+      message: (json2 as any)?.responseMessage ?? (json2 as any)?.message ?? null,
+      dataKeys: json2 && typeof json2 === "object" && json2.data && typeof json2.data === "object"
+        ? Object.keys(json2.data)
+        : null,
+      rows: json2 ? pickList(json2, c.keys).length : 0,
+      sample: json2 ? trim(json2.data ?? json2) : String((res as any).text ?? "").slice(0, 200),
+    });
+  }
+
+  return json({
+    ok: results.some((r) => r.rows > 0),
+    signedIn: Boolean(ctx.token),
+    apiRoutes: config.apiRoutes,
+    apiVersion: config.apiVersion,
+    params: { batchId, subjectId, chapterId, topicId },
+    results,
+    note: "rows = how many items the list-picker recovered. If a row shows status 200 with rows 0, open its sample to see the payload the service sent.",
+  });
+}
