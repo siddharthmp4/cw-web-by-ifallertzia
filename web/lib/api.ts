@@ -417,40 +417,57 @@ export async function listNotes(
   subjectId = "",
 ): Promise<ApiResult<NoteDoc[]>> {
   const { config, headers } = await ctxHeaders(ctx);
-  const fetchNotes = (tid: string) =>
+
+  // Theory notes hang off a topic:  /batch-notes/{batchId}?topicId={id}
+  // DPP PDFs hang off a chapter:   /batch-notes/{batchId}
+  //                                  ?type=dpppdf&subjectId=&chapterId=
+  // Those are the two shapes the app sends; anything else comes back 400.
+  const fetchNotes = (tid: string, chap: string) =>
     tryContent(config, `/batch-notes/${batchId}`, paid, (url) =>
       signedFetch(url, {
         headers,
-        query: {
-          ...(tid ? { topicId: tid } : {}),
-          ...(chapterId ? { chapterId } : {}),
-          ...(subjectId ? { subjectId } : {}),
-          type: kind === "dpp" ? "dpp" : "png",
-        },
+        query:
+          kind === "dpp"
+            ? {
+                type: "dpppdf",
+                ...(subjectId ? { subjectId } : {}),
+                ...(chap ? { chapterId: chap } : {}),
+                ...(tid ? { topicId: tid } : {}),
+              }
+            : { ...(tid ? { topicId: tid } : {}), ...(chap ? { chapterId: chap } : {}) },
       }),
     );
 
   return call(
     async () => {
-      // a topic in hand: one call
-      if (topicId) return fetchNotes(topicId);
+      // the id the call needs is in hand
+      if (kind === "notes" ? topicId : chapterId || topicId) {
+        return fetchNotes(topicId, chapterId || topicId);
+      }
 
-      // no topic (subject or chapter level): the service answers 400, so walk
-      // the chapter's topics and merge what each one returns
-      const topics = await listTopics(batchId, kind, ctx, paid, subjectId, chapterId);
+      // no id yet: walk the level above and merge, so the tab is not blank
       const merged: Record<string, unknown>[] = [];
-      for (const t of topics.data ?? []) {
-        const res = await fetchNotes(String((t as any).id ?? ""));
-        merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notes", "documents"]) as any[]));
+      if (kind === "dpp" && subjectId) {
+        const chapters = await listChapters(batchId, subjectId, ctx, paid);
+        for (const ch of chapters.data ?? []) {
+          const res = await fetchNotes("", String((ch as any).id ?? ""));
+          merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notesDetails"]) as any[]));
+        }
+      } else {
+        const topics = await listTopics(batchId, kind, ctx, paid, subjectId, chapterId);
+        for (const t of topics.data ?? []) {
+          const res = await fetchNotes(String((t as any).id ?? ""), chapterId);
+          merged.push(...(pickList(res.json, ["notesList", "dppPdfList", "notesDetails"]) as any[]));
+        }
       }
       return { status: 200, json: { data: { notesList: merged } } };
     },
-    // the service returns notesList / dppPdfList; older builds used notesDetails
+    // notes → notesDetails, DPP → notesList
     (json) =>
       pickList(json, [
+        "notesDetails",
         "notesList",
         "dppPdfList",
-        "notesDetails",
         "notes",
         "documents",
         "pdfList",
@@ -487,18 +504,8 @@ export async function resolvePlayback(
       // lesson id and its format; /batch-detail is the call that hands back the
       // playable lessonUrl (a class-list row often ships lessonUrl = "").
       const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
-      const detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
-        signedFetch(url, {
-          headers,
-          query: {
-            redirectBy: "mybatch",
-            ...(hasChapter
-              ? { topicId: String((lecture as any).topicId ?? ""), chapterId: String((lecture as any).chapterId) }
-              : { videoId, chapterId: "0" }),
-            ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
-            pToken: "",
-          },
-        }),
+      const detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
+        signedFetch(url, { headers, query: { batchId } }),
       );
 
       const detailNode =
@@ -509,7 +516,18 @@ export async function resolvePlayback(
       // YouTube-hosted lesson
       if (lessonExt === "youtube") {
         const id = String(lessonUrl).split("/").filter(Boolean).pop() ?? lessonUrl;
-        return { status: 200, json: { data: { link: `https://www.youtube.com/embed/${id}`, ext: "youtube" } } };
+        return {
+          status: 200,
+          json: {
+            data: {
+              link: id ? `https://www.youtube.com/embed/${id}` : "",
+              ext: "youtube",
+              lessonExt,
+              resolved: Boolean(id),
+              message: id ? undefined : "/class-detail returned no lesson id for this class.",
+            },
+          },
+        };
       }
 
       // Brightcove live class → /livestreamToken → master.m3u8?bcov_auth=
