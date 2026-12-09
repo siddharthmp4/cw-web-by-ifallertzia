@@ -117,10 +117,27 @@ export async function GET(req: Request) {
       url: detailUrl,
       status: det?.status ?? 0,
       lessonExt: node?.lessonExt ?? null,
-      lessonUrl: node?.lessonUrl ?? null,
+      lessonUrl: node?.lessonUrl ? String(node.lessonUrl).slice(0, 200) : null,
       playable: Boolean(node?.lessonUrl),
       message: det?.json?.responseMessage ?? det?.json?.message ?? null,
     };
+
+    // vdocrypt lessons only become playable after the DRM step. Report it here
+    // so "no video" can be told apart from "the stream link was not issued".
+    if (node?.lessonExt === "vdocrypt" && node?.lessonUrl) {
+      const drm = await signedFetch(`${config.apiHost}${config.apiRoutes}/getVideoDetailsDrm`, {
+        method: "POST",
+        headers,
+        body: { flag: "1", name: node.lessonUrl },
+      }).catch(() => null as any);
+      const d = drm?.json?.data ?? {};
+      (playback as any).drm = {
+        status: drm?.status ?? 0,
+        link: d.link ? String(d.link).slice(0, 160) : null,
+        hasClearKeys: Boolean(d.clearkeys),
+        message: drm?.json?.message ?? drm?.json?.responseMessage ?? null,
+      };
+    }
   }
 
   return json({
