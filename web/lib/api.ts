@@ -217,6 +217,7 @@ async function call<T>(
       status: 0,
       data: emptyOf(demo),
       message: e?.message ?? "network error",
+      code: e?.code ?? "NETWORK",
       upstream: "live",
     };
   }
@@ -513,49 +514,68 @@ export async function resolvePlayback(
 
   return call(
     async () => {
-      // step 1 — the class detail. From the class-list row the app knows the
-      // lesson id and its format; /batch-detail is the call that hands back the
-      // playable lessonUrl (a class-list row often ships lessonUrl = "").
-      const hasChapter = Boolean((lecture as any).chapterId && (lecture as any).chapterId !== "0");
-      const detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
-        signedFetch(url, {
-          headers,
-          query: {
-            batchId,
-            ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
-            ...((lecture as any).chapterId && String((lecture as any).chapterId) !== "0"
-              ? { chapterId: String((lecture as any).chapterId) }
-              : {}),
-          },
-        }),
+      // step 1 — the class detail. The app calls /class-detail/{classId} with
+      // the batch (and, on some screens, the video id as a query too). The
+      // playable lessonUrl lives in `data.class_detail`, but older builds put it
+      // beside it, and a few class rows only carry it in the class list. Try
+      // the shapes in the app's order and keep whatever carries a URL.
+      const lectureChapterId = String((lecture as any).chapterId ?? "");
+      const query: Record<string, string> = { batchId };
+      if ((lecture as any).subjectId) query.subjectId = String((lecture as any).subjectId);
+      if (lectureChapterId && lectureChapterId !== "0") query.chapterId = lectureChapterId;
+
+      let detailNode: Record<string, any> = {};
+      let detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
+        signedFetch(url, { headers, query }),
       );
+      detailNode = pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
+      const hasUrl = (n: Record<string, any>) => Boolean(n && (n.lessonUrl || n.lessonName || n.id));
 
-      let detailNode =
-        pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
+      // /batch-detail with the video id, like the class list screen uses
+      if (!hasUrl(detailNode)) {
+        detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
+          signedFetch(url, {
+            headers,
+            query: { redirectBy: "mybatch", videoId, chapterId: lectureChapterId || "0", pToken: "" },
+          }),
+        );
+        detailNode =
+          pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ??
+          (pickList(detail.json, ["class_list", "classList", "classes"]) as any[]).find(
+            (r) => String(r?.id ?? "") === videoId,
+          ) ??
+          {};
+      }
 
-      // the detail call came back empty → the same class is in the batch's
-      // class-list, which the app also reads (it ships lessonUrl for some rows)
-      if (!detailNode.lessonUrl && !detailNode.lessonExt) {
+      // the same class row from the batch's class list
+      if (!hasUrl(detailNode)) {
         const list = await tryContent(config, `/class-list/${batchId}`, usesPaid, (url) =>
           signedFetch(url, {
             headers,
             query: {
               ...((lecture as any).subjectId ? { subjectId: String((lecture as any).subjectId) } : {}),
-              ...((lecture as any).chapterId && String((lecture as any).chapterId) !== "0"
-                ? { chapterId: String((lecture as any).chapterId) }
-                : {}),
+              ...(lectureChapterId && lectureChapterId !== "0" ? { chapterId: lectureChapterId } : {}),
               pToken: "",
             },
           }),
         );
-        const row = (pickList(list.json, ["classList", "classes"]) as any[]).find(
-          (r) => String(r?.id ?? "") === videoId,
-        );
-        if (row) detailNode = row;
+        detailNode =
+          (pickList(list.json, ["classList", "classes"]) as any[]).find(
+            (r) => String(r?.id ?? "") === videoId,
+          ) ?? {};
       }
 
-      const lessonExt: string = detailNode.lessonExt ?? String(lecture.lessonExt ?? "vdocrypt");
-      const lessonUrl: string = String(detailNode.lessonUrl ?? (lecture as any).lessonUrl ?? "");
+      const lessonExt: string = detailNode.lessonExt || String(lecture.lessonExt ?? "vdocrypt");
+      // some payloads ship the id under a different name
+      const lessonUrl: string = String(
+        detailNode.lessonUrl ||
+          detailNode.lesson_id ||
+          detailNode.videoId ||
+          detailNode.video_id ||
+          detailNode.url ||
+          (lecture as any).lessonUrl ||
+          "",
+      );
 
       // YouTube-hosted lesson
       if (lessonExt === "youtube") {
@@ -618,13 +638,19 @@ export async function resolvePlayback(
       const d = json?.data ?? {};
       const url = String(d.link ?? "");
       if (!url && d.ext !== "youtube") {
-        throw new Error(
-          `This class returned no video link (format: ${d.lessonExt ?? "unknown"}). ` +
-            (d.detailStatus
-              ? `The class detail answered ${d.detailStatus}${d.detailMessage ? ` · ${d.detailMessage}` : ""}. `
-              : "The class detail carried no lessonUrl. ") +
-            "Check /api/cw/probe for the raw answer.",
+        // the service answered, it just has no stream for this class yet — that
+        // is not a network failure and must not be labelled as one
+        const err: any = new Error(
+          `The service answered for this class but issued no stream link (format: ${
+            d.lessonExt ?? "unknown"
+          }${d.detailStatus ? `, detail ${d.detailStatus}` : ""}). ` +
+            (d.message || d.detailMessage
+              ? `It said: ${d.message || d.detailMessage}. `
+              : "") +
+            "Nothing to play for this class yet.",
         );
+        err.code = "NO_LINK";
+        throw err;
       }
       const ext = d.ext ?? (url.includes(".m3u8") ? "hls" : "dash");
       const youtube = ext === "youtube";
