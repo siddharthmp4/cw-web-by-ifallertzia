@@ -253,14 +253,26 @@ export async function listTopics(
       tryContent(config, `/batch-topic/${batchId}`, paid, (url) =>
         signedFetch(url, { headers, query: { type: kind } }),
       ),
-    (json) => (json?.data?.batch_topic ?? []) as Topic[],
+    (json) =>
+      ((json?.data?.batch_topic ?? json?.data?.topics ?? []) as Record<string, unknown>[]).map(
+        (t) => ({ ...t, id: (t as any).id ?? (t as any).topicId ?? (t as any)._id ?? "" }),
+      ) as Topic[],
     () => topicsFor(kind, batchId),
   );
 }
 
 /**
- * Classes for one chapter. The app asks /class-list/{batchId} with the subject
- * and chapter in the query — /batch-detail is the single-lecture call, not this.
+ * Classes for one chapter.
+ *
+ * The app does not have a chapter-wide class list: it walks the topics of the
+ * chapter and asks for each one,
+ *
+ *   GET {apiHost}{apiRoutes}/batch-detail/{batchId}?redirectBy=mybatch&topicId={id}&chapterId=0&pToken=
+ *   → data.class_list.classes
+ *
+ * then shows the classes of the selected topic. This does the same and merges
+ * them in topic order, tagging each class with its topic so the player can ask
+ * for the right lesson again.
  */
 export async function listLectures(
   batchId: string,
@@ -270,21 +282,39 @@ export async function listLectures(
   subjectId = "",
 ): Promise<ApiResult<Lecture[]>> {
   const { config, headers } = await ctxHeaders(ctx);
+
+  const classesFor = async (tid: string) => {
+    const res = await tryContent(config, `/batch-detail/${batchId}`, paid, (url) =>
+      signedFetch(url, {
+        headers,
+        query: { redirectBy: "mybatch", topicId: tid, chapterId: "0", pToken: "" },
+      }),
+    );
+    const node =
+      res.json?.data?.class_list?.classes ??
+      res.json?.data?.classList ??
+      res.json?.data?.classes ??
+      [];
+    return (Array.isArray(node) ? node : []) as Record<string, unknown>[];
+  };
+
   return call(
-    () =>
-      tryContent(config, `/class-list/${batchId}`, paid, (url) =>
-        signedFetch(url, {
-          headers,
-          query: { subjectId, chapterId: topicId, pToken: "", type: "class" },
-        }),
-      ),
-    // classes can arrive under any of these keys
-    (json) =>
-      (json?.data?.classList ??
-        json?.data?.class_list?.classes ??
-        json?.data?.classes ??
-        json?.data?.list ??
-        []) as Lecture[],
+    async () => {
+      let classes: Record<string, unknown>[] = [];
+      if (topicId) {
+        classes = await classesFor(topicId);
+      }
+      if (!classes.length) {
+        // no topic context (or that topic is empty): merge the chapter's topics
+        const topics = await listTopics(batchId, "class", ctx, paid);
+        for (const t of topics.data ?? []) {
+          const rows = await classesFor(String((t as any).id ?? (t as any).topicId ?? ""));
+          classes.push(...rows.map((r) => ({ ...r, topicId: (t as any).id ?? r.topicId })));
+        }
+      }
+      return { status: 200, json: { data: { classList: classes } } };
+    },
+    (json) => (json?.data?.classList ?? []) as Lecture[],
     () => lecturesFor(batchId, topicId),
   );
 }
