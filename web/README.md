@@ -1,8 +1,8 @@
-# cwbyifallertzia
+# SixEightFive
 
 Web app for browsing batches, watching lectures and downloading notes.
 
-**by ifallertzia**
+**made by ifallertzia**
 
 ## Pages
 

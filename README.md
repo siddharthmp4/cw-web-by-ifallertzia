@@ -1,8 +1,8 @@
-# cwbyifallertzia
+# SixEightFive
 
 A web app for browsing batches, watching lectures and downloading notes.
 
-**by ifallertzia**
+**made by ifallertzia**
 
 ## Features
 
@@ -11,7 +11,7 @@ A web app for browsing batches, watching lectures and downloading notes.
 - Video player: DASH, HLS, speed control, quality, picture-in-picture, resume
 - PDF notes and lecture downloads
 - Watch history and favourites
-- Sign in with email & password, or an access key
+- Sign in with a mobile number and password, or an access key
 - Light / dark theme
 
 ## Run locally

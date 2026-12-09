@@ -113,7 +113,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section title="About">
-            <Row label="Version" hint="cwbyifallertzia">
+            <Row label="Version" hint="SixEightFive">
               <span className="text-[11px] text-muted">1.0.0</span>
             </Row>
           </Section>
