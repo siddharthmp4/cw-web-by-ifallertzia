@@ -95,7 +95,7 @@ function Gate() {
               <path d="M5 20V4l6 4 3-4 5 3v9l-4 3-4-3-6 4Z" fill="currentColor" opacity="0.92" />
             </svg>
           </span>
-          <h1 className="text-xl font-bold tracking-tight">cwbyifallertzia</h1>
+          <h1 className="text-xl font-bold tracking-tight">SixEightFive</h1>
           <p className="text-xs text-white/80">Loading your batches and lectures.</p>
         </div>
       </div>

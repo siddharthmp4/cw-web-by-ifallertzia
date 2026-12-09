@@ -98,7 +98,7 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
           ) : (
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
               <Logo />
-              <span className="truncate text-[15px] font-bold tracking-tight">cwbyifallertzia</span>
+              <span className="truncate text-[15px] font-bold tracking-tight">SixEightFive</span>
             </Link>
           )}
 
@@ -130,8 +130,8 @@ export function Header({ title, back }: { title?: string; back?: boolean }) {
               <div className="flex items-center gap-2">
                 <Logo />
                 <div>
-                  <p className="text-sm font-bold leading-tight">cwbyifallertzia</p>
-                  <p className="text-[11px] text-white/75">by ifallertzia</p>
+                  <p className="text-sm font-bold leading-tight">SixEightFive</p>
+                  <p className="text-[11px] text-white/75">made by ifallertzia</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-full p-1 hover:bg-white/15">
@@ -181,8 +181,18 @@ function Logo() {
   return (
     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-brand ring-2 ring-brand-light">
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
-        <path d="M5 20V4l6 4 3-4 5 3v9l-4 3-4-3-6 4Z" fill="currentColor" opacity="0.92" />
-        <circle cx="16.6" cy="7.2" r="2.2" fill="#e94b3c" />
+        <text
+          x="12"
+          y="16.5"
+          textAnchor="middle"
+          fontSize="9"
+          fontWeight="800"
+          fontFamily="ui-sans-serif, system-ui, sans-serif"
+          fill="currentColor"
+          letterSpacing="-0.3"
+        >
+          685
+        </text>
       </svg>
     </span>
   );
@@ -224,7 +234,7 @@ export function BottomNav() {
 export function Footer() {
   return (
     <footer className="mx-auto mt-10 max-w-6xl px-3 pb-24 pt-6 text-center text-[11px] text-muted md:pb-10">
-      <p>cwbyifallertzia · built by ifallertzia</p>
+      <p>SixEightFive · made by ifallertzia</p>
     </footer>
   );
 }
