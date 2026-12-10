@@ -44,7 +44,7 @@ export default function SettingsPage() {
 
   const signOut = async () => {
     await fetch("/api/cw/login", { method: "DELETE" });
-    location.reload();
+    window.location.href = "/login";
   };
 
   return (

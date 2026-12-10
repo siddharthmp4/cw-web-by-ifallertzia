@@ -1,5 +1,4 @@
 import { loginWithPassword, loginWithToken, normaliseNumber } from "@/lib/api";
-import { defaultAccount } from "@/lib/account";
 import { getSession, json, sessionCookie, COOKIE } from "@/lib/server-ctx";
 import { saveCredentials, findCredentials, forget, readToken, storageBackend } from "@/lib/credentials";
 
@@ -8,8 +7,8 @@ import { saveCredentials, findCredentials, forget, readToken, storageBackend } f
  * like the mobile app. Optional `remember` stores the credentials encrypted so
  * the next visit can be restored without typing them again.
  *
- * `{ auto: true }` (sent by the gate on first load) signs in with the account
- * baked into lib/account.ts, so the site opens straight into the batches list.
+ * Nothing signs in on its own: without a number, a password or a token the
+ * answer is a plain "sign in required".
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
@@ -58,19 +57,16 @@ export async function POST(req: Request) {
     );
   }
 
-  // The site signs in on its own with the account it ships with.
-  let auto = false;
-  let account = email;
-  let secret = password;
+  // A session is only ever created from what the visitor typed on the form.
   if (autoMode) {
-    const preset = defaultAccount();
-    if (!preset) {
-      return json({ ok: false, code: "NOT_CONFIGURED", message: "No account configured." }, 500);
-    }
-    account = preset.number;
-    secret = preset.password;
-    auto = true;
+    return json(
+      { ok: false, code: "SIGN_IN_REQUIRED", message: "Enter your number and password to sign in." },
+      401,
+    );
   }
+  const auto = false;
+  const account = email;
+  const secret = password;
 
   let res;
   if (account && secret) {
