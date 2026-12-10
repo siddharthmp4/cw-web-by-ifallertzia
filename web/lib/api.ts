@@ -496,6 +496,60 @@ export async function listNotes(
   );
 }
 
+/**
+ * The class detail the app reads: `data.class_detail` from
+ * `/class-detail/{classId}?batchId=`.
+ *
+ * The paid and plain prefixes do not always agree — one can answer 200 with an
+ * empty body or an auth notice — so every shape is asked and the first one that
+ * really carries the lesson wins. The player, the probe and the extraction
+ * screen all go through this, so they can never disagree about a class again.
+ */
+export async function classDetail(
+  classId: string,
+  batchId: string,
+  ctx: CallContext = {},
+  paid = false,
+): Promise<{
+  node: Record<string, any>;
+  status: number;
+  message: string | null;
+  tries: Array<{ url: string; status: number; ext: string | null; hasUrl: boolean }>;
+}> {
+  const { config, headers } = await ctxHeaders(ctx);
+  const contentBase = `${config.apiHost}${config.apiRoutes}`;
+  const urls = [
+    `${contentBase}/class-detail/${classId}`,
+    `${contentBase}/api/${config.apiVersion}/class-detail/${classId}`,
+    `${contentBase}/cw-class-detail/${classId}`,
+  ];
+  const tries: Array<{ url: string; status: number; ext: string | null; hasUrl: boolean }> = [];
+  let node: Record<string, any> = {};
+  let status = 0;
+  let message: string | null = null;
+
+  for (const url of urls) {
+    const r = await signedFetch(url, { headers, query: { batchId } }).catch(() => null as any);
+    const found = pickObject(r?.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
+    tries.push({
+      url,
+      status: r?.status ?? 0,
+      ext: found.lessonExt ?? null,
+      hasUrl: Boolean(found.lessonUrl),
+    });
+    const hasSomething = Boolean(found.lessonUrl || found.lessonExt);
+    if (hasSomething && (!node.lessonUrl && (found.lessonUrl || !node.lessonExt))) {
+      node = found;
+      status = r?.status ?? 0;
+      message = r?.json?.responseMessage ?? r?.json?.message ?? null;
+    }
+    if (node.lessonUrl && node.lessonExt) break;
+  }
+
+  void paid;
+  return { node, status, message, tries };
+}
+
 /* ── 14. class detail → playback ─────────────────────────────────────────── */
 export async function resolvePlayback(
   lecture: Lecture,
@@ -520,46 +574,12 @@ export async function resolvePlayback(
 
   return call(
     async () => {
-      // step 1 — the class detail. The app calls /class-detail/{classId} with
-      // the batch (and, on some screens, the video id as a query too). The
-      // playable lessonUrl lives in `data.class_detail`, but older builds put it
-      // beside it, and a few class rows only carry it in the class list. Try
-      // the shapes in the app's order and keep whatever carries a URL.
+      // step 1 — the class detail, through the one shared reader
       const lectureChapterId = String((lecture as any).chapterId ?? "");
-
-      // /class-detail/{classId}?batchId={batchId} — the app's call. The paid and
-      // plain prefixes can answer with different payloads (one may be an empty
-      // body or an auth notice), so every shape is asked and the first one that
-      // actually carries the lesson wins. Picking the wrong one made a YouTube
-      // class fall through to the DRM step and fail.
-      const contentBase = `${config.apiHost}${config.apiRoutes}`;
-      const detailUrls = [
-        `${contentBase}/class-detail/${videoId}`,
-        `${contentBase}/api/${config.apiVersion}/class-detail/${videoId}`,
-        `${contentBase}/cw-class-detail/${videoId}`,
-      ];
-      let detail: { status: number; json: any } = { status: 0, json: null };
-      let detailNode: Record<string, any> = {};
-      const detailTries: Array<{ url: string; status: number; ext: string | null }> = [];
-      for (const u of detailUrls) {
-        const r = await signedFetch(u, { headers, query: { batchId } }).catch(() => null as any);
-        detailTries.push({
-          url: u,
-          status: r?.status ?? 0,
-          ext: r?.json?.data?.class_detail?.lessonExt ?? null,
-        });
-        const node =
-          pickObject(r?.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
-        if (!detailNode.lessonUrl && node.lessonUrl) {
-          detail = r;
-          detailNode = node;
-          // a lesson with an id is the best answer available — stop here
-          if (node.lessonExt) break;
-        } else if (!detailNode.lessonExt && node.lessonExt) {
-          detail = r;
-          detailNode = node;
-        }
-      }
+      const resolved = await classDetail(videoId, batchId, ctx, usesPaid);
+      let detail: { status: number; json: any } = { status: resolved.status, json: null };
+      let detailNode: Record<string, any> = resolved.node;
+      const detailTries = resolved.tries;
 
       // still nothing usable → /batch-detail with the video id
       if (!detailNode.lessonUrl && !detailNode.lessonExt) {
