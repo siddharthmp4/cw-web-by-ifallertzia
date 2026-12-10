@@ -291,16 +291,6 @@ export default function HomePage() {
           </div>
         </div>
 
-        {session.state === "blocked" && (
-          <div className="mb-3">
-            <Failure
-              result={{ ok: false, status: 401, data: null, message: session.message, upstream: "live" }}
-              title="This page could not be loaded"
-              onRetry={session.retry}
-            />
-          </div>
-        )}
-
         {(session.state === "unavailable" || (feed.error && !feed.loading)) && (
           <div className="mb-3">
             <Failure

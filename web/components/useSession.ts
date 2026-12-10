@@ -5,12 +5,9 @@ import { useEffect, useState } from "react";
 export type SessionState = "checking" | "active" | "unavailable" | "blocked";
 
 /**
- * Makes sure the visitor has a session before any content is requested.
- *
- * Asks `/api/cw/login` for the current state; if there is none it asks the same
- * endpoint to sign in with the account the site ships with. `active` means the
- * calls that follow will work; `unavailable` means the API could not be reached,
- * which the caller shows as a connection failure.
+ * Reports whether the visitor already has a session. It never signs anyone in: a
+ * session is created only by the form on /login, with the number and password
+ * the visitor types.
  */
 export function useSession(): { state: SessionState; message?: string; retry: () => void } {
   const [state, setState] = useState<SessionState>("checking");
@@ -29,21 +26,8 @@ export function useSession(): { state: SessionState; message?: string; retry: ()
         setState("active");
         return;
       }
-      const res = await fetch("/api/cw/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auto: true }),
-      })
-        .then((r) => r.json())
-        .catch(() => null);
-      if (cancelled) return;
-      if (res?.ok) {
-        setState("active");
-        return;
-      }
-      // A rejection needs the visitor's own account; a dead connection does not.
-      setMessage(res?.message);
-      setState(res?.code === "SIGN_IN_UNAVAILABLE" ? "blocked" : "unavailable");
+      setMessage(current?.message);
+      setState("blocked");
     })();
     return () => {
       cancelled = true;

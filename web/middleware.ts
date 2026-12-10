@@ -42,6 +42,14 @@ export function middleware(req: Request) {
     );
   }
 
+  // no session → the visitor belongs on the sign-in page, whatever they opened
+  const isPublicPage =
+    pathname === "/login" || pathname.startsWith("/_next") || pathname === "/favicon.ico";
+  if (!hasSession && !isPublicPage && !pathname.startsWith("/api/")) {
+    const next = new URL("/login", req.url);
+    return Response.redirect(next, 307);
+  }
+
   if (pathname === "/login" && hasSession) {
     return Response.redirect(new URL("/", req.url), 307);
   }
