@@ -439,24 +439,54 @@ export async function listNotes(
   // Notes answer with `notesDetails`; DPP with `notesList` and
   // ?type=dpppdf&subjectId=&chapterId= (no topic).
   const fetchNotes = async (tid: string, chap: string) => {
-    const query: Record<string, string> =
-      kind === "dpp"
-        ? {
-            type: "dpppdf",
-            ...(subjectId ? { subjectId } : {}),
-            ...(chap ? { chapterId: chap } : {}),
-          }
-        : { ...(tid ? { topicId: tid } : {}) };
     const base = `${config.apiHost}${config.apiRoutes}`;
-    const routes = [`/cw-batch-notes/${batchId}`, `/batch-notes/${batchId}`];
+    const variants: Array<{ url: string; query: Record<string, string> }> = [];
+    if (kind === "dpp") {
+      const q = {
+        type: "dpppdf",
+        ...(subjectId ? { subjectId } : {}),
+        ...(chap ? { chapterId: chap } : {}),
+      };
+      variants.push({ url: `${base}/batch-notes/${batchId}`, query: q });
+      variants.push({ url: `${base}/cw-batch-notes/${batchId}`, query: q });
+    } else {
+      // Notes are keyed by topic, but some builds keyed them by chapter and the
+      // older ones asked the cw- route. Try what the app can send, in order.
+      if (tid) {
+        variants.push({ url: `${base}/cw-batch-notes/${batchId}`, query: { topicId: tid } });
+        variants.push({ url: `${base}/batch-notes/${batchId}`, query: { topicId: tid } });
+      }
+      if (chap) {
+        variants.push({
+          url: `${base}/batch-notes/${batchId}`,
+          query: { ...(subjectId ? { subjectId } : {}), chapterId: chap },
+        });
+        variants.push({
+          url: `${base}/batch-notes/${batchId}`,
+          query: {
+            ...(tid ? { topicId: tid } : {}),
+            ...(subjectId ? { subjectId } : {}),
+            chapterId: chap,
+            type: "png",
+          },
+        });
+      }
+    }
+
+    // keep the best answer seen: rows beat an empty 200, and an empty 200 beats
+    // an error from another shape
+    let best: { status: number; json: any } | null = null;
     let last: { status: number; json: any } = { status: 0, json: null };
-    for (const r of routes) {
-      const res = await signedFetch(`${base}${r}`, { headers, query });
+    for (const v of variants) {
+      const res = await signedFetch(v.url, { headers, query: v.query });
       last = res;
       const ok = res.status >= 200 && res.status < 400 && res.json?.success !== false;
-      if (ok) return res;
+      if (!ok) continue;
+      const rows = pickList(res.json, ["notesDetails", "notesList", "dppPdfList"]);
+      if (rows.length) return res;
+      if (!best) best = res;
     }
-    return last;
+    return best ?? last;
   };
 
   return call(
@@ -649,8 +679,8 @@ export async function resolvePlayback(
       const base = `${config.apiHost}${config.apiRoutes}`;
       const drmRoutes = [
         `${base}/getVideoDetailsDrm`,
-        `${base}/api/${config.apiVersion}/getVideoDetailsDrm`,
         `${base}/cw-getVideoDetailsDrm`,
+        `${base}/api/${config.apiVersion}/getVideoDetailsDrm`,
       ];
       let drm: { status: number; json: any } = { status: 0, json: null };
       const drmTries: Array<{ url: string; status: number; message: string | null }> = [];

@@ -73,11 +73,33 @@ export async function GET(req: Request) {
   const calls: Array<{ label: string; url: string; query?: Record<string, string>; keys: string[] }> = [
     { label: "subjects", url: `${base}/batch-subject/${batchId}`, query: { type: "class", tab: "class" }, keys: ["subjectList", "subjects"] },
     { label: "chapters", url: `${base}/batch-chapter/${batchId}`, query: { type: "class", subjectId }, keys: ["chapterList", "chapters"] },
-    { label: "topics(class)", url: `${base}/batch-topic/${batchId}`, query: { type: "class" }, keys: ["batch_topic", "topics"] },
+    {
+      label: "topics(class)",
+      url: `${base}/batch-topic/${batchId}`,
+      query: { type: "class", ...(subjectId ? { subjectId } : {}), ...(chapterId ? { chapterId } : {}) },
+      keys: ["batch_topic", "topics"],
+    },
     { label: "classes(topic)", url: `${base}/batch-detail/${batchId}`, query: { redirectBy: "mybatch", topicId, chapterId: chapterId || "0", pToken: "" }, keys: ["class_list", "classes"] },
     { label: "class-list", url: `${base}/class-list/${batchId}`, query: { subjectId, chapterId, pToken: "" }, keys: ["classList", "classes"] },
     { label: "notes(cw)", url: `${base}/cw-batch-notes/${batchId}`, query: topicId ? { topicId } : { chapterId }, keys: ["notesDetails", "notesList"] },
-    { label: "notes", url: `${base}/batch-notes/${batchId}`, query: topicId ? { topicId } : { chapterId }, keys: ["notesDetails", "notesList"] },
+    {
+      label: "notes(plain,topic)",
+      url: `${base}/batch-notes/${batchId}`,
+      query: topicId ? { topicId } : { chapterId },
+      keys: ["notesDetails", "notesList"],
+    },
+    {
+      label: "notes(plain,subject+chapter)",
+      url: `${base}/batch-notes/${batchId}`,
+      query: { ...(subjectId ? { subjectId } : {}), ...(chapterId ? { chapterId } : {}) },
+      keys: ["notesDetails", "notesList"],
+    },
+    {
+      label: "notes(plain,png)",
+      url: `${base}/batch-notes/${batchId}`,
+      query: { ...(topicId ? { topicId } : {}), ...(subjectId ? { subjectId } : {}), ...(chapterId ? { chapterId } : {}), type: "png" },
+      keys: ["notesDetails", "notesList"],
+    },
     { label: "dpp", url: `${base}/batch-notes/${batchId}`, query: { type: "dpppdf", subjectId, chapterId }, keys: ["notesList", "dppPdfList"] },
   ];
 
