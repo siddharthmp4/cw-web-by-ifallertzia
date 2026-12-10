@@ -10,7 +10,7 @@
  */
 import { resolveConfig } from "@/lib/config";
 import { buildHeaders, signedFetch, cleanToken, tokenLooksTagged } from "@/lib/api-client";
-import { pickList, pickObject } from "@/lib/api";
+import { pickList, classDetail } from "@/lib/api";
 import { sessionCtx, json } from "@/lib/server-ctx";
 
 export const maxDuration = 60;
@@ -105,23 +105,23 @@ export async function GET(req: Request) {
     });
   }
 
-  // one class through the call the player actually makes
+  // one class through the same reader the player uses
   const firstClass = pickList(
     (results.find((r) => r.label === "class-list") as any)?.sample ?? {},
     ["classList", "classes"],
   )[0] as any;
   let playback: Record<string, unknown> | null = null;
   if (firstClass?.id) {
-    const detailUrl = `${base}/class-detail/${firstClass.id}`;
-    const det = await signedFetch(detailUrl, { headers, query: { batchId } }).catch(() => null as any);
-    const node = det?.json ? pickObject(det.json, ["class_detail", "classDetail"]) : null;
+    const resolved = await classDetail(String(firstClass.id), batchId, ctx);
+    const node = resolved.node;
     playback = {
-      url: detailUrl,
-      status: det?.status ?? 0,
-      lessonExt: node?.lessonExt ?? null,
-      lessonUrl: node?.lessonUrl ? String(node.lessonUrl).slice(0, 200) : null,
-      playable: Boolean(node?.lessonUrl),
-      message: det?.json?.responseMessage ?? det?.json?.message ?? null,
+      url: resolved.tries[0]?.url ?? null,
+      status: resolved.status,
+      lessonExt: node.lessonExt ?? null,
+      lessonUrl: node.lessonUrl ? String(node.lessonUrl).slice(0, 200) : null,
+      playable: Boolean(node.lessonUrl),
+      message: resolved.message,
+      tries: resolved.tries.map((t) => ({ url: t.url.replace(config.apiHost, ""), status: t.status, ext: t.ext, hasUrl: t.hasUrl })),
     };
 
     // vdocrypt lessons only become playable after the DRM step. Report it here
