@@ -527,33 +527,60 @@ export async function resolvePlayback(
       // the shapes in the app's order and keep whatever carries a URL.
       const lectureChapterId = String((lecture as any).chapterId ?? "");
 
-      // exactly the app's call: /class-detail/{classId}?batchId={batchId} and
-      // nothing else — extra filters make the service answer a different class
+      // /class-detail/{classId}?batchId={batchId} — the app's call. The paid and
+      // plain prefixes can answer with different payloads (one may be an empty
+      // body or an auth notice), so every shape is asked and the first one that
+      // actually carries the lesson wins. Picking the wrong one made a YouTube
+      // class fall through to the DRM step and fail.
+      const contentBase = `${config.apiHost}${config.apiRoutes}`;
+      const detailUrls = [
+        `${contentBase}/class-detail/${videoId}`,
+        `${contentBase}/api/${config.apiVersion}/class-detail/${videoId}`,
+        `${contentBase}/cw-class-detail/${videoId}`,
+      ];
+      let detail: { status: number; json: any } = { status: 0, json: null };
       let detailNode: Record<string, any> = {};
-      let detail = await tryContent(config, `/class-detail/${videoId}`, usesPaid, (url) =>
-        signedFetch(url, { headers, query: { batchId } }),
-      );
-      detailNode = pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
-      const hasUrl = (n: Record<string, any>) => Boolean(n && (n.lessonUrl || n.lessonName || n.id));
+      const detailTries: Array<{ url: string; status: number; ext: string | null }> = [];
+      for (const u of detailUrls) {
+        const r = await signedFetch(u, { headers, query: { batchId } }).catch(() => null as any);
+        detailTries.push({
+          url: u,
+          status: r?.status ?? 0,
+          ext: r?.json?.data?.class_detail?.lessonExt ?? null,
+        });
+        const node =
+          pickObject(r?.json, ["class_detail", "classDetail", "classdetail"]) ?? {};
+        if (!detailNode.lessonUrl && node.lessonUrl) {
+          detail = r;
+          detailNode = node;
+          // a lesson with an id is the best answer available — stop here
+          if (node.lessonExt) break;
+        } else if (!detailNode.lessonExt && node.lessonExt) {
+          detail = r;
+          detailNode = node;
+        }
+      }
 
-      // /batch-detail with the video id, like the class list screen uses
-      if (!hasUrl(detailNode)) {
-        detail = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
+      // still nothing usable → /batch-detail with the video id
+      if (!detailNode.lessonUrl && !detailNode.lessonExt) {
+        const bd = await tryContent(config, `/batch-detail/${batchId}`, usesPaid, (url) =>
           signedFetch(url, {
             headers,
             query: { redirectBy: "mybatch", videoId, chapterId: lectureChapterId || "0", pToken: "" },
           }),
         );
+        detail = bd;
         detailNode =
-          pickObject(detail.json, ["class_detail", "classDetail", "classdetail"]) ??
-          (pickList(detail.json, ["class_list", "classList", "classes"]) as any[]).find(
+          pickObject(bd.json, ["class_detail", "classDetail", "classdetail"]) ??
+          (pickList(bd.json, ["class_list", "classList", "classes"]) as any[]).find(
             (r) => String(r?.id ?? "") === videoId,
           ) ??
-          {};
+          detailNode;
       }
 
-      // the same class row from the batch's class list
-      if (!hasUrl(detailNode)) {
+      // and only as a last resort the class-list row (it often ships lessonUrl=""
+      // and only the format, which is not enough to play)
+      if (!detailNode.lessonUrl) {
         const list = await tryContent(config, `/class-list/${batchId}`, usesPaid, (url) =>
           signedFetch(url, {
             headers,
@@ -564,10 +591,10 @@ export async function resolvePlayback(
             },
           }),
         );
-        detailNode =
-          (pickList(list.json, ["classList", "classes"]) as any[]).find(
-            (r) => String(r?.id ?? "") === videoId,
-          ) ?? {};
+        const row = (pickList(list.json, ["classList", "classes"]) as any[]).find(
+          (r) => String(r?.id ?? "") === videoId,
+        );
+        if (row && (row.lessonUrl || !detailNode.lessonExt)) detailNode = row;
       }
 
       const lessonExt: string = detailNode.lessonExt || String(lecture.lessonExt ?? "vdocrypt");
@@ -586,25 +613,10 @@ export async function resolvePlayback(
               ext: "youtube",
               lessonExt,
               resolved: Boolean(id),
-              message: id ? undefined : "/class-detail returned no lesson id for this class.",
-            },
-          },
-        };
-      }
-
-      // Brightcove live class → /livestreamToken → master.m3u8?bcov_auth=
-      if (lessonExt === "brightcove") {
-        const tok = await signedFetch(contentUrl(config, "/livestreamToken"), {
-          headers,
-          query: { type: "brightcove", vid: videoId, module: "batch" },
-        });
-        const token = tok.json?.data?.token ?? "";
-        return {
-          status: 200,
-          json: {
-            data: {
-              link: `https://edge.api.brightcove.com/playback/v1/accounts/${BRIGHTCOVE_ACCOUNT}/videos/${videoId}/master.m3u8?bcov_auth=${token}`,
-              ext: "hls",
+              detailStatus: detail.status,
+              detailTries,
+              detailMessage: detail.json?.responseMessage ?? detail.json?.message ?? null,
+              message: id ? undefined : "No lesson id came back for this class.",
             },
           },
         };
